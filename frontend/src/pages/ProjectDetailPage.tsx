@@ -1,8 +1,5 @@
-"use client";
-
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
@@ -11,17 +8,17 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
-import { Modal } from "@/components/Modal";
-import { ProgressBar } from "@/components/ProgressBar";
-import { Avatar, PriorityBadge, StatusBadge } from "@/components/StatusBadge";
-import { ApiError, api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { AppShell } from "../components/AppShell";
+import { Modal } from "../components/Modal";
+import { ProgressBar } from "../components/ProgressBar";
+import { Avatar, PriorityBadge, StatusBadge } from "../components/StatusBadge";
+import { ApiError, api } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import {
   PRIORITY_OPTIONS,
   STATUS_OPTIONS,
   formatShortDate,
-} from "@/lib/format";
+} from "../lib/format";
 import type {
   EmployeePublic,
   Project,
@@ -30,12 +27,11 @@ import type {
   TaskPriority,
   TaskSortBy,
   TaskStatus,
-} from "@/lib/types";
+} from "../lib/types";
 
-export default function ProjectDetailPage() {
-  const params = useParams<{ id: string }>();
-  const projectId = params.id;
-  const router = useRouter();
+export function ProjectDetailPage() {
+  const { id: projectId } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { user, isAdmin } = useAuth();
 
   const [project, setProject] = useState<Project | null>(null);
@@ -44,7 +40,6 @@ export default function ProjectDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Server-side filters / search / sort
   const [searchInput, setSearchInput] = useState("");
   const [queryQ, setQueryQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "">("");
@@ -53,14 +48,12 @@ export default function ProjectDetailPage() {
   const [sortBy, setSortBy] = useState<TaskSortBy>("created_at");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
-  // Project edit modal
   const [editProjectOpen, setEditProjectOpen] = useState(false);
   const [projName, setProjName] = useState("");
   const [projDesc, setProjDesc] = useState("");
   const [projSaving, setProjSaving] = useState(false);
   const [projError, setProjError] = useState<string | null>(null);
 
-  // Create task modal
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
@@ -70,7 +63,6 @@ export default function ProjectDetailPage() {
   const [taskSaving, setTaskSaving] = useState(false);
   const [taskFormError, setTaskFormError] = useState<string | null>(null);
 
-  // Task detail / edit modal
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
@@ -80,13 +72,13 @@ export default function ProjectDetailPage() {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  // Debounce search input before hitting PostgreSQL
   useEffect(() => {
     const timer = window.setTimeout(() => setQueryQ(searchInput), 250);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
   const loadProjectAndUsers = useCallback(async () => {
+    if (!projectId) return;
     try {
       const [proj, usersResp] = await Promise.all([
         api.getProject(projectId),
@@ -100,6 +92,7 @@ export default function ProjectDetailPage() {
   }, [projectId]);
 
   const loadTasks = useCallback(async () => {
+    if (!projectId) return;
     setError(null);
     setLoading(true);
     try {
@@ -139,8 +132,9 @@ export default function ProjectDetailPage() {
     setEditProjectOpen(true);
   };
 
-  const handleUpdateProject = async (e: React.FormEvent) => {
+  const handleUpdateProject = async (e: FormEvent) => {
     e.preventDefault();
+    if (!projectId) return;
     setProjError(null);
     setProjSaving(true);
     try {
@@ -160,21 +154,22 @@ export default function ProjectDetailPage() {
   };
 
   const handleDeleteProject = async () => {
-    if (!project) return;
+    if (!project || !projectId) return;
     const confirmed = window.confirm(
       `Delete project "${project.name}" and all of its tasks? This cannot be undone.`
     );
     if (!confirmed) return;
     try {
       await api.deleteProject(projectId);
-      router.replace("/projects");
+      navigate("/projects", { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to delete project.");
     }
   };
 
-  const handleCreateTask = async (e: React.FormEvent) => {
+  const handleCreateTask = async (e: FormEvent) => {
     e.preventDefault();
+    if (!projectId) return;
     setTaskFormError(null);
     setTaskSaving(true);
     try {
@@ -214,7 +209,7 @@ export default function ProjectDetailPage() {
   const canEditTask = (task: Task) =>
     isAdmin || (user !== null && task.assignee_id === user.id);
 
-  const handleUpdateTask = async (e: React.FormEvent) => {
+  const handleUpdateTask = async (e: FormEvent) => {
     e.preventDefault();
     if (!activeTask) return;
     setEditError(null);
@@ -265,7 +260,7 @@ export default function ProjectDetailPage() {
   return (
     <AppShell>
       <Link
-        href="/projects"
+        to="/projects"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -345,7 +340,6 @@ export default function ProjectDetailPage() {
         </section>
       )}
 
-      {/* Filter bar */}
       <div className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative lg:col-span-2">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -419,7 +413,6 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
-      {/* Tasks table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         {loading ? (
           <div className="p-8 text-center text-sm text-slate-500">
@@ -492,7 +485,6 @@ export default function ProjectDetailPage() {
         )}
       </div>
 
-      {/* Edit project modal */}
       <Modal
         open={editProjectOpen}
         onClose={() => setEditProjectOpen(false)}
@@ -547,7 +539,6 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      {/* Create task modal */}
       <Modal
         open={createTaskOpen}
         onClose={() => setCreateTaskOpen(false)}
@@ -655,7 +646,6 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      {/* Task detail / edit modal */}
       <Modal
         open={activeTask !== null}
         onClose={() => setActiveTask(null)}

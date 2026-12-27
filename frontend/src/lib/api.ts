@@ -17,7 +17,7 @@ import type {
 } from "./types";
 
 const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+  import.meta.env.VITE_API_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
 
 const TOKEN_STORAGE_KEY = "pm_access_token";
@@ -33,12 +33,10 @@ export class ApiError extends Error {
 }
 
 export function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
   return window.localStorage.getItem(TOKEN_STORAGE_KEY);
 }
 
 export function setStoredToken(token: string | null): void {
-  if (typeof window === "undefined") return;
   if (token) {
     window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
   } else {

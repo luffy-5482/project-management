@@ -1,17 +1,15 @@
-"use client";
-
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { AlertCircle, FolderKanban, Plus, Search } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
-import { Modal } from "@/components/Modal";
-import { ProgressBar } from "@/components/ProgressBar";
-import { ApiError, api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { formatShortDate } from "@/lib/format";
-import type { Project } from "@/lib/types";
+import { AppShell } from "../components/AppShell";
+import { Modal } from "../components/Modal";
+import { ProgressBar } from "../components/ProgressBar";
+import { ApiError, api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { formatShortDate } from "../lib/format";
+import type { Project } from "../lib/types";
 
-export default function ProjectsPage() {
+export function ProjectsPage() {
   const { isAdmin } = useAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,7 +39,7 @@ export default function ProjectsPage() {
     void loadProjects();
   }, [loadProjects]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setSaving(true);
@@ -147,7 +145,7 @@ export default function ProjectsPage() {
           {visibleProjects.map((project) => (
             <Link
               key={project.id}
-              href={`/projects/${project.id}`}
+              to={`/projects/${project.id}`}
               className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 transition-all hover:border-indigo-300 hover:shadow-sm"
             >
               <div>

@@ -1,28 +1,26 @@
-"use client";
-
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useParams } from "next/navigation";
+import { Link, useParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, Mail } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
-import { Avatar, PriorityBadge, RoleBadge, StatusBadge } from "@/components/StatusBadge";
-import { ApiError, api } from "@/lib/api";
-import { formatShortDate } from "@/lib/format";
-import type { EmployeeDetail } from "@/lib/types";
+import { AppShell } from "../components/AppShell";
+import { Avatar, PriorityBadge, RoleBadge, StatusBadge } from "../components/StatusBadge";
+import { ApiError, api } from "../lib/api";
+import { formatShortDate } from "../lib/format";
+import type { EmployeeDetail } from "../lib/types";
 
-export default function TeamMemberProfilePage() {
-  const params = useParams<{ id: string }>();
+export function TeamMemberProfilePage() {
+  const { id } = useParams<{ id: string }>();
   const [profile, setProfile] = useState<EmployeeDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!id) return;
     let active = true;
     const load = async () => {
       setLoading(true);
       setError(null);
       try {
-        const detail = await api.getUser(params.id);
+        const detail = await api.getUser(id);
         if (active) setProfile(detail);
       } catch (err) {
         if (active) {
@@ -38,12 +36,12 @@ export default function TeamMemberProfilePage() {
     return () => {
       active = false;
     };
-  }, [params.id]);
+  }, [id]);
 
   return (
     <AppShell>
       <Link
-        href="/team"
+        to="/team"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -146,7 +144,7 @@ export default function TeamMemberProfilePage() {
                       <tr key={task.id} className="hover:bg-slate-50">
                         <td className="px-5 py-3 font-medium text-slate-900">
                           <Link
-                            href={`/projects/${task.project_id}`}
+                            to={`/projects/${task.project_id}`}
                             className="hover:text-indigo-700"
                           >
                             {task.title}

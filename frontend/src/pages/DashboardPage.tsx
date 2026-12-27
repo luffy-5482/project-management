@@ -1,7 +1,5 @@
-"use client";
-
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   Activity,
   AlertCircle,
@@ -12,15 +10,15 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
-import { ActivityAreaChart, StatusBarChart } from "@/components/DashboardCharts";
-import { ProgressBar } from "@/components/ProgressBar";
-import { Avatar } from "@/components/StatusBadge";
-import { ApiError, api } from "@/lib/api";
-import { actionLabel, formatRelativeTime } from "@/lib/format";
-import type { DashboardSummary } from "@/lib/types";
+import { AppShell } from "../components/AppShell";
+import { ActivityAreaChart, StatusBarChart } from "../components/DashboardCharts";
+import { ProgressBar } from "../components/ProgressBar";
+import { Avatar } from "../components/StatusBadge";
+import { ApiError, api } from "../lib/api";
+import { actionLabel, formatRelativeTime } from "../lib/format";
+import type { DashboardSummary } from "../lib/types";
 
-export default function DashboardPage() {
+export function DashboardPage() {
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +90,6 @@ export default function DashboardPage() {
         </div>
       ) : data ? (
         <div className="space-y-6">
-          {/* KPI Cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
               label="Total Projects"
@@ -121,7 +118,6 @@ export default function DashboardPage() {
             />
           </div>
 
-          {/* Charts */}
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="mb-4 flex items-center justify-between">
@@ -151,7 +147,6 @@ export default function DashboardPage() {
             </section>
           </div>
 
-          {/* Project progress & Team workload */}
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="mb-4 flex items-center justify-between">
@@ -159,7 +154,7 @@ export default function DashboardPage() {
                   Project Progress
                 </h2>
                 <Link
-                  href="/projects"
+                  to="/projects"
                   className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
                 >
                   View all <ArrowRight className="h-3.5 w-3.5" />
@@ -174,7 +169,7 @@ export default function DashboardPage() {
                   {data.project_progress.map((project) => (
                     <Link
                       key={project.id}
-                      href={`/projects/${project.id}`}
+                      to={`/projects/${project.id}`}
                       className="block rounded-lg p-2 transition-colors hover:bg-slate-50"
                     >
                       <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
@@ -188,7 +183,10 @@ export default function DashboardPage() {
                           </strong>
                         </span>
                       </div>
-                      <ProgressBar percentage={project.completion_percentage} size="sm" />
+                      <ProgressBar
+                        percentage={project.completion_percentage}
+                        size="sm"
+                      />
                     </Link>
                   ))}
                 </div>
@@ -201,7 +199,7 @@ export default function DashboardPage() {
                   Team Workload
                 </h2>
                 <Link
-                  href="/team"
+                  to="/team"
                   className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
                 >
                   Directory <ArrowRight className="h-3.5 w-3.5" />
@@ -217,7 +215,7 @@ export default function DashboardPage() {
                     <thead>
                       <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
                         <th className="pb-2 pr-3">Employee</th>
-                        <th className="pb-2 px-2 text-right">Assigned</th>
+                        <th className="px-2 pb-2 text-right">Assigned</th>
                         <th className="pb-2 pl-2 text-right">Completed</th>
                       </tr>
                     </thead>
@@ -226,10 +224,14 @@ export default function DashboardPage() {
                         <tr key={emp.id} className="hover:bg-slate-50">
                           <td className="py-2.5 pr-3">
                             <Link
-                              href={`/team/${emp.id}`}
+                              to={`/team/${emp.id}`}
                               className="flex items-center gap-2.5"
                             >
-                              <Avatar name={emp.name} url={emp.avatar_url} size="sm" />
+                              <Avatar
+                                name={emp.name}
+                                url={emp.avatar_url}
+                                size="sm"
+                              />
                               <div className="min-w-0">
                                 <p className="truncate font-medium text-slate-800">
                                   {emp.name}
@@ -255,7 +257,6 @@ export default function DashboardPage() {
             </section>
           </div>
 
-          {/* Recent Activity */}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="mb-4 text-sm font-semibold text-slate-900">
               Recent Activity
@@ -322,7 +323,7 @@ function KpiCard({
   label: string;
   value: number | string;
   subtitle?: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   accent: string;
 }) {
   return (

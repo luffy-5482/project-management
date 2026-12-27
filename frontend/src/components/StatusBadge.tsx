@@ -1,8 +1,6 @@
-"use client";
-
 import { useState } from "react";
-import { getInitials, isSafeHttpUrl, priorityLabel, statusLabel } from "@/lib/format";
-import type { TaskPriority, TaskStatus, UserRole } from "@/lib/types";
+import { getInitials, isSafeHttpUrl, priorityLabel, statusLabel } from "../lib/format";
+import type { TaskPriority, TaskStatus, UserRole } from "../lib/types";
 
 const STATUS_STYLES: Record<TaskStatus, string> = {
   todo: "bg-slate-100 text-slate-700 ring-slate-200",
@@ -71,7 +69,6 @@ export function Avatar({
 
   if (url && isSafeHttpUrl(url) && !imgError) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={url}
         alt={name}

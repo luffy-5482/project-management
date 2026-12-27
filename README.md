@@ -1,6 +1,6 @@
 # ProjectFlow — Project Management Platform
 
-Full-stack project and task management workspace built with **FastAPI**, **SQLAlchemy 2 (async)**, **PostgreSQL 17**, **Redis 7**, **Alembic**, and **Next.js 15 (TypeScript + Tailwind CSS)**.
+Full-stack project and task management workspace built with **FastAPI**, **SQLAlchemy 2 (async)**, **PostgreSQL 17**, **Redis 7**, **Alembic**, and **React 19 + Vite (TypeScript + Tailwind CSS)**.
 
 ## Repository Layout
 
@@ -24,9 +24,13 @@ Full-stack project and task management workspace built with **FastAPI**, **SQLAl
 │   ├── Dockerfile
 │   └── requirements*.txt
 └── frontend/
-    ├── app/                  # Next.js App Router pages
-    ├── components/           # Reusable UI components and Recharts charts
-    ├── lib/                  # Typed API client, auth context, formatters
+    ├── src/
+    │   ├── pages/            # Login, Dashboard, Projects, ProjectDetail, Team, Member, Profile
+    │   ├── components/       # Reusable UI components and Recharts charts
+    │   ├── lib/              # Typed API client, auth context, formatters
+    │   ├── App.tsx           # Single React Router route table
+    │   └── main.tsx          # App entry point
+    ├── nginx.conf            # SPA serving with fallback to index.html
     └── Dockerfile
 ```
 
@@ -106,6 +110,6 @@ npm run build
 5. **Deactivated Users**: Returning `403 Forbidden` both on login (when password matches a deactivated account) and on protected routes when an existing JWT belongs to a deactivated user.
 6. **Task Reassignment Guard**: Assigned members may update their task's `title`, `description`, `status`, and `priority`, while changing `assignee_id` is strictly restricted to admins (`403 Forbidden`).
 7. **Redis Degradation**: All cache reads/writes/invalidations and login rate limits fail open gracefully on `RedisError`, logging warnings and falling through to PostgreSQL. `/api/health` reports `"redis": "degraded"` while keeping HTTP `200` as long as PostgreSQL is reachable.
-8. **Fonts**: The frontend uses the system UI font stack instead of `next/font/google` so Docker and offline builds never fail on external font fetches.
+8. **Frontend Framework & Fonts**: Uses plain React 19 + Vite + React Router (served via `nginx:alpine`) instead of Next.js for simplicity and readability, and uses the system UI font stack so Docker/offline builds never fail on external font fetches.
 9. **Auth Token Storage**: The frontend stores the JWT in `localStorage` for simplicity across separate API/frontend origins (`localhost:3000` -> `localhost:8000`). For hardened production deployments behind a shared domain, migrating to `HttpOnly; Secure; SameSite=Lax` cookies is recommended.
 10. **Extra Auth Endpoint**: Added `POST /api/auth/change-password` so onboarded users can replace their temporary password from the Profile page.

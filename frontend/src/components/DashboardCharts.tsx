@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Area,
   AreaChart,
@@ -12,8 +10,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatChartDay } from "@/lib/format";
-import type { ActivityChartPoint, StatusCounts } from "@/lib/types";
+import { formatChartDay } from "../lib/format";
+import type { ActivityChartPoint, StatusCounts } from "../lib/types";
 
 export function ActivityAreaChart({ data }: { data: ActivityChartPoint[] }) {
   const formatted = data.map((point) => ({

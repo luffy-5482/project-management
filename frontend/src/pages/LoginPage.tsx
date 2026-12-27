@@ -1,14 +1,12 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { AlertCircle, CheckCircle2, Lock, Mail } from "lucide-react";
-import { ApiError } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { ApiError } from "../lib/api";
+import { useAuth } from "../lib/auth";
 
-export default function LoginPage() {
+export function LoginPage() {
   const { user, loading, login } = useAuth();
-  const router = useRouter();
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -16,17 +14,17 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace("/dashboard");
+      navigate("/dashboard", { replace: true });
     }
-  }, [user, loading, router]);
+  }, [user, loading, navigate]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
       await login(email.trim(), password);
-      router.replace("/dashboard");
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);

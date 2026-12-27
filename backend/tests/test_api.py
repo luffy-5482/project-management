@@ -4,6 +4,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import cache as cache_module
 from app.models.activity_log import ActivityLog
 from app.models.base import TaskPriority, TaskStatus
 from app.services import email_service
@@ -468,4 +469,124 @@ async def test_login_rate_limiting_and_task_update_email(
         statuses.append(r.status_code)
     assert statuses[:5] == [401, 401, 401, 401, 401]
     assert statuses[5] == 429
+
+
+async def test_unauthenticated_and_invalid_jwt_return_401(client: AsyncClient):
+    for method, url in [
+        ("GET", "/api/users/me"),
+        ("GET", "/api/users"),
+        ("GET", "/api/projects"),
+        ("GET", "/api/dashboard"),
+    ]:
+        resp = await client.request(method, url)
+        assert resp.status_code == 401
+
+        bad = await client.request(
+            method, url, headers={"Authorization": "Bearer not.a.valid.jwt"}
+        )
+        assert bad.status_code == 401
+
+
+async def test_change_password_flow(client: AsyncClient, member_user):
+    member, old_password, headers = member_user
+
+    wrong = await client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": "WrongPassword!", "new_password": "NewStrongPass!456"},
+    )
+    assert wrong.status_code == 400
+
+    ok = await client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": old_password, "new_password": "NewStrongPass!456"},
+    )
+    assert ok.status_code == 204
+
+    old_login = await client.post(
+        "/api/auth/login",
+        json={"email": member.email, "password": old_password},
+    )
+    assert old_login.status_code == 401
+
+    new_login = await client.post(
+        "/api/auth/login",
+        json={"email": member.email, "password": "NewStrongPass!456"},
+    )
+    assert new_login.status_code == 200
+
+
+async def test_redis_cache_population_and_invalidation(
+    client: AsyncClient, admin_user
+):
+    _, _, admin_headers = admin_user
+
+    proj = await client.post(
+        "/api/projects",
+        headers=admin_headers,
+        json={"name": "Cache Test Project"},
+    )
+    assert proj.status_code == 201
+    project_id = proj.json()["id"]
+
+    # First GET populates Redis hashes.
+    assert (await client.get("/api/projects", headers=admin_headers)).status_code == 200
+    assert (
+        await client.get(f"/api/projects/{project_id}", headers=admin_headers)
+    ).status_code == 200
+    assert (await client.get("/api/dashboard", headers=admin_headers)).status_code == 200
+
+    assert await cache_module.redis.exists("projects:list") == 1
+    assert await cache_module.redis.exists(f"project:{project_id}") == 1
+    assert await cache_module.redis.exists("dashboard:summary") == 1
+
+    # Creating a task invalidates all three cache keys immediately.
+    task = await client.post(
+        f"/api/projects/{project_id}/tasks",
+        headers=admin_headers,
+        json={"title": "Invalidate caches"},
+    )
+    assert task.status_code == 201
+    assert await cache_module.redis.exists("projects:list") == 0
+    assert await cache_module.redis.exists(f"project:{project_id}") == 0
+    assert await cache_module.redis.exists("dashboard:summary") == 0
+
+
+async def test_search_escapes_sql_like_wildcards(client: AsyncClient, admin_user):
+    _, _, admin_headers = admin_user
+
+    proj = await client.post(
+        "/api/projects",
+        headers=admin_headers,
+        json={"name": "Wildcard Project"},
+    )
+    assert proj.status_code == 201
+    project_id = proj.json()["id"]
+
+    await client.post(
+        f"/api/projects/{project_id}/tasks",
+        headers=admin_headers,
+        json={"title": "Plain task title"},
+    )
+    await client.post(
+        f"/api/projects/{project_id}/tasks",
+        headers=admin_headers,
+        json={"title": "100% test_coverage target"},
+    )
+
+    pct = await client.get(
+        f"/api/projects/{project_id}/tasks?q=%25", headers=admin_headers
+    )
+    assert pct.status_code == 200
+    assert [t["title"] for t in pct.json()["items"]] == ["100% test_coverage target"]
+
+    underscore = await client.get(
+        f"/api/projects/{project_id}/tasks?q=_", headers=admin_headers
+    )
+    assert underscore.status_code == 200
+    assert [t["title"] for t in underscore.json()["items"]] == [
+        "100% test_coverage target"
+    ]
+
 

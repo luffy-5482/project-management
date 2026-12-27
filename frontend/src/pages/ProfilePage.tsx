@@ -1,13 +1,11 @@
-"use client";
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
-import { Avatar, RoleBadge } from "@/components/StatusBadge";
-import { ApiError, api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { AppShell } from "../components/AppShell";
+import { Avatar, RoleBadge } from "../components/StatusBadge";
+import { ApiError, api } from "../lib/api";
+import { useAuth } from "../lib/auth";
 
-export default function ProfilePage() {
+export function ProfilePage() {
   const { user, setUser } = useAuth();
 
   const [name, setName] = useState("");
@@ -33,7 +31,7 @@ export default function ProfilePage() {
     setAvatarUrl(user.avatar_url || "");
   }, [user]);
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setProfileMsg(null);
     setProfileErr(null);
@@ -56,7 +54,7 @@ export default function ProfilePage() {
     }
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
+  const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
     setPwMsg(null);
     setPwErr(null);

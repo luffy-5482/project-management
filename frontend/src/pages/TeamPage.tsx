@@ -1,7 +1,5 @@
-"use client";
-
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertCircle,
   Check,
@@ -11,14 +9,14 @@ import {
   UserPlus,
   UserX,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
-import { Modal } from "@/components/Modal";
-import { Avatar, RoleBadge } from "@/components/StatusBadge";
-import { ApiError, api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import type { EmployeeOnboardResponse, EmployeePublic, UserRole } from "@/lib/types";
+import { AppShell } from "../components/AppShell";
+import { Modal } from "../components/Modal";
+import { Avatar, RoleBadge } from "../components/StatusBadge";
+import { ApiError, api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import type { EmployeeOnboardResponse, EmployeePublic, UserRole } from "../lib/types";
 
-export default function TeamPage() {
+export function TeamPage() {
   const { user: currentUser, isAdmin } = useAuth();
   const [employees, setEmployees] = useState<EmployeePublic[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +24,6 @@ export default function TeamPage() {
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Onboarding modal
   const [onboardOpen, setOnboardOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -55,7 +52,7 @@ export default function TeamPage() {
     void loadTeam();
   }, [loadTeam]);
 
-  const handleOnboard = async (e: React.FormEvent) => {
+  const handleOnboard = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setSaving(true);
@@ -192,7 +189,7 @@ export default function TeamPage() {
                   <tr key={emp.id} className="hover:bg-slate-50">
                     <td className="px-5 py-3.5">
                       <Link
-                        href={`/team/${emp.id}`}
+                        to={`/team/${emp.id}`}
                         className="flex items-center gap-3"
                       >
                         <Avatar name={emp.name} url={emp.avatar_url} size="md" />
@@ -261,7 +258,6 @@ export default function TeamPage() {
         )}
       </div>
 
-      {/* Onboard modal */}
       <Modal
         open={onboardOpen}
         onClose={() => {
