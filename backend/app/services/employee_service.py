@@ -1,0 +1,249 @@
+import uuid
+
+from fastapi import HTTPException, status
+from sqlalchemy import case, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.cache import invalidate
+from app.core.config import get_settings
+from app.core.security import generate_temporary_password, hash_password
+from app.models.base import TaskStatus
+from app.models.employee import Employee
+from app.models.project import Project
+from app.models.task import Task
+from app.schemas.employee import (
+    EmployeeAssignedTask,
+    EmployeeDetailResponse,
+    EmployeeListResponse,
+    EmployeeOnboardRequest,
+    EmployeeOnboardResponse,
+    EmployeeProfileUpdate,
+    EmployeePublic,
+    EmployeeStatusUpdate,
+    EmployeeTaskSummary,
+)
+from app.services.activity_service import record_activity
+
+DASHBOARD_CACHE_KEY = "dashboard:summary"
+
+
+async def list_employees(
+    db: AsyncSession,
+    *,
+    include_inactive: bool = True,
+    limit: int = 100,
+    offset: int = 0,
+) -> EmployeeListResponse:
+    base_query = select(Employee)
+    count_query = select(func.count(Employee.id))
+    if not include_inactive:
+        base_query = base_query.where(Employee.is_active.is_(True))
+        count_query = count_query.where(Employee.is_active.is_(True))
+
+    total = (await db.execute(count_query)).scalar_one()
+    result = await db.execute(
+        base_query.order_by(Employee.is_active.desc(), func.lower(Employee.name), Employee.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    employees = result.scalars().all()
+    return EmployeeListResponse(
+        items=[EmployeePublic.model_validate(emp) for emp in employees],
+        total=int(total),
+    )
+
+
+async def get_employee_detail(
+    db: AsyncSession, employee_id: uuid.UUID
+) -> EmployeeDetailResponse:
+    emp_result = await db.execute(select(Employee).where(Employee.id == employee_id))
+    employee = emp_result.scalar_one_or_none()
+    if employee is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Employee not found",
+        )
+
+    summary_stmt = select(
+        func.count(Task.id).label("total_assigned"),
+        func.coalesce(
+            func.sum(case((Task.status == TaskStatus.TODO, 1), else_=0)), 0
+        ).label("todo"),
+        func.coalesce(
+            func.sum(case((Task.status == TaskStatus.IN_PROGRESS, 1), else_=0)), 0
+        ).label("in_progress"),
+        func.coalesce(
+            func.sum(case((Task.status == TaskStatus.IN_REVIEW, 1), else_=0)), 0
+        ).label("in_review"),
+        func.coalesce(
+            func.sum(case((Task.status == TaskStatus.COMPLETED, 1), else_=0)), 0
+        ).label("completed"),
+    ).where(Task.assignee_id == employee_id)
+    summary_row = (await db.execute(summary_stmt)).one()
+
+    tasks_stmt = (
+        select(
+            Task.id,
+            Task.project_id,
+            Project.name.label("project_name"),
+            Task.title,
+            Task.status,
+            Task.priority,
+            Task.updated_at,
+        )
+        .join(Project, Project.id == Task.project_id)
+        .where(Task.assignee_id == employee_id)
+        .order_by(Task.updated_at.desc(), Task.id)
+        .limit(25)
+    )
+    task_rows = (await db.execute(tasks_stmt)).all()
+
+    return EmployeeDetailResponse(
+        **EmployeePublic.model_validate(employee).model_dump(),
+        task_summary=EmployeeTaskSummary(
+            total_assigned=int(summary_row.total_assigned),
+            todo=int(summary_row.todo),
+            in_progress=int(summary_row.in_progress),
+            in_review=int(summary_row.in_review),
+            completed=int(summary_row.completed),
+        ),
+        assigned_tasks=[
+            EmployeeAssignedTask(
+                id=row.id,
+                project_id=row.project_id,
+                project_name=row.project_name,
+                title=row.title,
+                status=row.status,
+                priority=row.priority,
+                updated_at=row.updated_at,
+            )
+            for row in task_rows
+        ],
+    )
+
+
+async def update_own_profile(
+    db: AsyncSession,
+    current_user: Employee,
+    payload: EmployeeProfileUpdate,
+) -> EmployeePublic:
+    updates = payload.model_dump(exclude_unset=True)
+    if not updates:
+        return EmployeePublic.model_validate(current_user)
+
+    for field, value in updates.items():
+        setattr(current_user, field, value)
+
+    record_activity(
+        db,
+        actor_id=current_user.id,
+        action="employee.profile_updated",
+        details={"fields": sorted(updates.keys())},
+    )
+    await db.commit()
+    await db.refresh(current_user)
+    await invalidate(DASHBOARD_CACHE_KEY)
+    return EmployeePublic.model_validate(current_user)
+
+
+async def onboard_employee(
+    db: AsyncSession,
+    actor: Employee,
+    payload: EmployeeOnboardRequest,
+) -> tuple[EmployeeOnboardResponse, str]:
+    normalized_email = payload.email.strip().lower()
+    existing = await db.execute(
+        select(Employee.id).where(func.lower(Employee.email) == normalized_email)
+    )
+    if existing.scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An employee with this email already exists",
+        )
+
+    temp_password = generate_temporary_password()
+    hashed = await hash_password(temp_password)
+
+    employee = Employee(
+        email=normalized_email,
+        hashed_password=hashed,
+        role=payload.role,
+        name=payload.name,
+        job_title=payload.job_title,
+        bio=payload.bio,
+        avatar_url=payload.avatar_url,
+        is_active=True,
+    )
+    db.add(employee)
+    await db.flush()
+
+    record_activity(
+        db,
+        actor_id=actor.id,
+        action="employee.onboarded",
+        details={
+            "employee_id": str(employee.id),
+            "email": employee.email,
+            "role": employee.role.value,
+        },
+    )
+
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An employee with this email already exists",
+        )
+
+    await db.refresh(employee)
+    await invalidate(DASHBOARD_CACHE_KEY)
+
+    settings = get_settings()
+    response = EmployeeOnboardResponse(
+        employee=EmployeePublic.model_validate(employee),
+        email_queued=settings.smtp_enabled,
+        temporary_password=None if settings.smtp_enabled else temp_password,
+    )
+    return response, temp_password
+
+
+async def update_employee_status(
+    db: AsyncSession,
+    actor: Employee,
+    employee_id: uuid.UUID,
+    payload: EmployeeStatusUpdate,
+) -> EmployeePublic:
+    if actor.id == employee_id and not payload.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot deactivate your own account",
+        )
+
+    result = await db.execute(select(Employee).where(Employee.id == employee_id))
+    employee = result.scalar_one_or_none()
+    if employee is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Employee not found",
+        )
+
+    previous_status = employee.is_active
+    employee.is_active = payload.is_active
+    action = "employee.activated" if payload.is_active else "employee.deactivated"
+    record_activity(
+        db,
+        actor_id=actor.id,
+        action=action,
+        details={
+            "employee_id": str(employee.id),
+            "from": previous_status,
+            "to": payload.is_active,
+        },
+    )
+    await db.commit()
+    await db.refresh(employee)
+    await invalidate(DASHBOARD_CACHE_KEY)
+    return EmployeePublic.model_validate(employee)
