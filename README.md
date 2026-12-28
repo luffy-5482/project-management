@@ -2,6 +2,8 @@
 
 Full-stack project and task management workspace built with **FastAPI**, **SQLAlchemy 2 (async)**, **PostgreSQL 17**, **Redis 7**, **Alembic**, and **React 19 + Vite (TypeScript + Tailwind CSS)**.
 
+> Looking for Redis controls, manual API examples, or `autocannon` load testing? See [TESTING_GUIDE.md](TESTING_GUIDE.md).
+
 ## Repository Layout
 
 ```text
@@ -11,6 +13,7 @@ Full-stack project and task management workspace built with **FastAPI**, **SQLAl
 ├── cache.py                  # Unchanged async Redis cache & rate-limit module
 ├── docker-compose.yml        # postgres:17, redis:7, backend, frontend
 ├── .env.example              # Environment configuration template
+├── TESTING_GUIDE.md          # Manual QA, Redis, API curl/PS, and autocannon guide
 ├── backend/
 │   ├── alembic/              # Baseline migration executes schema.sql verbatim
 │   ├── app/
@@ -34,28 +37,149 @@ Full-stack project and task management workspace built with **FastAPI**, **SQLAl
     └── Dockerfile
 ```
 
-## Quick Start (Docker Compose)
+## Prerequisites
 
-1. Copy the environment template and set strong secrets:
+- **Docker Engine + Docker Compose v2** (`docker compose version`)
+  - On **Ubuntu/Debian**, avoid `snap install docker`. Install Docker CE + `docker-compose-plugin` from the official Docker APT repo, then add your user to the `docker` group:
+    ```bash
+    sudo apt update && sudo apt install -y ca-certificates curl
+    sudo install -m 0755 -d /etc/apt/keyrings
+    sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+    sudo chmod a+r /etc/apt/keyrings/docker.asc
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+    sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    sudo usermod -aG docker "$USER"
+    newgrp docker
+    ```
+- **Node.js 20+** (only needed for local frontend dev/builds outside Docker)
+- **Python 3.12** (only needed for local backend dev/IDE autocomplete outside Docker)
+
+## Quick Start (Local Docker Compose)
+
+1. Copy the environment template (root `.env` only — do **not** put a duplicate in `backend/.env`):
    ```bash
    cp .env.example .env
    ```
-   Generate a real `JWT_SECRET`, e.g.:
+   Generate a strong `JWT_SECRET`:
    ```bash
    openssl rand -hex 32
    ```
-2. Start the full stack:
+   Edit `.env` to set `POSTGRES_PASSWORD`, `JWT_SECRET`, and `SEED_ADMIN_PASSWORD`.
+2. Build and start the full stack:
    ```bash
-   docker compose up --build
+   docker compose up --build -d --wait
    ```
    On startup, the backend automatically:
-   - runs `alembic upgrade head` (which executes `schema.sql` verbatim as the only table creator)
-   - runs `python -m app.core.seed` (idempotently creates the initial admin user if `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` are set)
+   - runs `alembic upgrade head` (executes `schema.sql` verbatim as the only table creator)
+   - runs `python -m app.core.seed` (idempotently creates the initial admin user if it does not already exist)
    - starts Uvicorn on `http://localhost:8000`
 3. Open the app:
-   - Frontend: `http://localhost:3000`
-   - API docs (OpenAPI): `http://localhost:8000/docs`
-   - Healthcheck: `http://localhost:8000/api/health`
+   - **Frontend**: `http://localhost:3000`
+   - **API docs (OpenAPI / Swagger)**: `http://localhost:8000/docs`
+   - **Healthcheck**: `http://localhost:8000/api/health`
+
+### Default Credentials (if you didn't customize `.env`)
+| Role | Email | Password | Notes |
+| --- | --- | --- | --- |
+| **Admin** | `admin@example.com` | `ChangeMeAdmin!123` | Created automatically by `seed.py` on first boot |
+| **Member** | *None seeded* | *Generated on onboarding* | Create via **Team → Onboard employee** |
+
+> If `SMTP_ENABLED=false` (default), onboarding displays a one-time temporary password in the UI modal. With `SMTP_ENABLED=true`, it is emailed instead and never returned in the API response.
+
+## Deploying to a Linux / Company Server
+
+```bash
+git clone https://github.com/luffy-5482/project-management.git
+cd project-management
+cp .env.example .env
+nano .env
+```
+
+**Important `.env` changes for a remote server** (replace `<SERVER_IP>` with the output of `hostname -I` or your domain):
+```env
+POSTGRES_PASSWORD=<strong-random-password>
+JWT_SECRET=<output-of-openssl-rand-hex-32>
+SEED_ADMIN_EMAIL=admin@example.com
+SEED_ADMIN_PASSWORD=<strong-admin-password>
+
+# Baked into the React bundle at build time — MUST use the IP/domain users open!
+VITE_API_URL=http://<SERVER_IP>:8000
+CORS_ORIGINS=http://<SERVER_IP>:3000
+```
+
+Then build and start (**do not** use `docker compose restart` after editing `.env` — it does not reload `.env` or rebuild the Vite bundle):
+```bash
+docker compose up --build -d --wait
+```
+
+Verify:
+```bash
+docker compose ps
+curl http://localhost:8000/api/health
+```
+If UFW firewall is enabled, open only the app ports (keep `5432` and `6379` closed externally):
+```bash
+sudo ufw allow 3000/tcp
+sudo ufw allow 8000/tcp
+```
+
+### Troubleshooting Common Issues
+- **`Unable to reach the server` on login**: Check that `VITE_API_URL` and `CORS_ORIGINS` use `<SERVER_IP>` (not `localhost`), then run `docker compose up --build -d --force-recreate backend frontend`. Verify the built bundle contains the IP:
+  ```bash
+  docker compose exec frontend grep -ro "http://<SERVER_IP>:8000" /usr/share/nginx/html/assets/
+  ```
+- **`InvalidPasswordError: password authentication failed for user "appuser"`**: PostgreSQL only applies `POSTGRES_PASSWORD` the first time an empty volume is initialized. Either reset the local volume (`docker compose down -v && docker compose up -d --wait` — wipes local DB data) or update the password inside the running container:
+  ```bash
+  docker compose exec postgres psql -U appuser -d project_management -c "ALTER USER appuser WITH PASSWORD '<new-password>';"
+  docker compose up -d --wait
+  ```
+- **Hidden `.env` not visible with `ls`**: Dotfiles are hidden on Linux; use `ls -la`.
+- **Changed `SEED_ADMIN_PASSWORD` didn't take effect**: `seed.py` skips existing emails — log in with the original password and update it in **My Profile**.
+
+## Testing & Verification
+
+### Backend (`pytest`) — Use an Isolated Test Database!
+> ⚠️ **Do not** run `pytest` against your main `project_management` database — `tests/conftest.py` runs `TRUNCATE ... CASCADE` between tests.
+
+```bash
+# 1. Create a temporary test database
+docker compose exec -T postgres psql -U appuser -d postgres \
+  -c "DROP DATABASE IF EXISTS project_management_test;" \
+  -c "CREATE DATABASE project_management_test;"
+
+# 2. Apply schema.sql via Alembic and run pytest
+docker compose run --rm --no-deps \
+  -e DATABASE_URL=postgresql+asyncpg://appuser:<POSTGRES_PASSWORD>@postgres:5432/project_management_test \
+  backend sh -c "alembic upgrade head && pytest -v"
+
+# 3. Drop the temporary test database
+docker compose exec -T postgres psql -U appuser -d postgres \
+  -c "DROP DATABASE IF EXISTS project_management_test;"
+```
+*(Replace `<POSTGRES_PASSWORD>` with your `.env` password, or `change-me-strong-db-password` if using defaults.)*
+
+### Frontend (Typecheck & Build)
+```bash
+cd frontend
+npm install
+npm run typecheck
+npm run build
+```
+
+For Redis inspection/fail-open testing, manual API calls, and `autocannon` load testing, see [TESTING_GUIDE.md](TESTING_GUIDE.md).
+
+## Optional Local Backend Setup (Python 3.12 `.venv` for IDE Support)
+
+Docker already installs all backend packages inside `python:3.12-slim`. If you also want local IDE autocomplete on Windows:
+```powershell
+winget install --id Python.Python.3.12 -e   # close & reopen PowerShell afterward
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+```
+Select `backend\.venv\Scripts\python.exe` in VS Code (`Ctrl+Shift+P` → **Python: Select Interpreter**).
 
 ## API Endpoints
 
@@ -81,22 +205,6 @@ Full-stack project and task management workspace built with **FastAPI**, **SQLAl
 | Tasks | `PATCH` | `/api/tasks/{id}` | Admin / Assignee | Members can update assigned task details/status but cannot reassign |
 | Tasks | `DELETE` | `/api/tasks/{id}` | Admin | Deletes task + audit log + cache invalidation |
 | Dashboard | `GET` | `/api/dashboard` | Any Auth | Redis-cached KPIs, status counts, workload, progress, 14-day activity chart |
-
-## Testing & Verification
-
-### Backend (`pytest`)
-Inside the running Docker Compose stack:
-```bash
-docker compose exec backend pytest -v
-```
-
-### Frontend (Typecheck & Build)
-```bash
-cd frontend
-npm install
-npm run typecheck
-npm run build
-```
 
 ## Design Choices & Assumptions
 
