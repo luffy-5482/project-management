@@ -1,24 +1,46 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Activity,
-  AlertCircle,
-  ArrowRight,
-  CheckSquare,
-  FolderKanban,
-  RefreshCw,
-  TrendingUp,
-  Users,
-} from "lucide-react";
+import { AlertCircle, ArrowUpRight, Plus, RefreshCw } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { ActivityAreaChart, StatusBarChart } from "../components/DashboardCharts";
 import { ProgressBar } from "../components/ProgressBar";
 import { Avatar } from "../components/StatusBadge";
 import { ApiError, api } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { actionLabel, formatRelativeTime } from "../lib/format";
 import type { DashboardSummary } from "../lib/types";
 
+function actionTag(action: string): { label: string; className: string } {
+  if (action.includes("deleted") || action.includes("deactivated")) {
+    return {
+      label: action.split(".")[1]?.toUpperCase() || "DEL",
+      className:
+        "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300",
+    };
+  }
+  if (action.includes("created") || action.includes("onboarded") || action.includes("activated")) {
+    return {
+      label: action.split(".")[1]?.toUpperCase() || "NEW",
+      className:
+        "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300",
+    };
+  }
+  if (action.includes("status") || action.includes("reassigned")) {
+    return {
+      label: action.includes("status") ? "STATUS" : "ASSIGN",
+      className:
+        "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-300",
+    };
+  }
+  return {
+    label: "UPDATE",
+    className:
+      "border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  };
+}
+
 export function DashboardPage() {
+  const { isAdmin } = useAuth();
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,211 +64,225 @@ export function DashboardPage() {
     void loadDashboard();
   }, [loadDashboard]);
 
+  const totalTasks = data?.total_tasks ?? 0;
   const overallCompletion =
-    data && data.total_tasks > 0
-      ? Math.round((data.status_counts.completed / data.total_tasks) * 100)
-      : 0;
+    totalTasks > 0
+      ? ((data!.status_counts.completed / totalTasks) * 100).toFixed(1)
+      : "0.0";
+  const eventsLast14d =
+    data?.activity_chart.reduce((sum, pt) => sum + pt.count, 0) ?? 0;
+
+  const pct = (count: number) =>
+    totalTasks > 0 ? (count / totalTasks) * 100 : 0;
 
   return (
-    <AppShell>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Dashboard
+    <AppShell dense>
+      {/* Compact Operations Header */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+        <div className="flex items-center gap-3">
+          <h1 className="text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+            Operations Dashboard
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Live overview of projects, task velocity, workload, and recent activity.
-          </p>
+          <span className="rounded border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-400">
+            window: 14d
+          </span>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadDashboard()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+
+        <div className="flex items-center gap-1.5">
+          {isAdmin && (
+            <>
+              <Link
+                to="/projects"
+                className="inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+              >
+                <Plus className="h-3 w-3" />
+                Project
+              </Link>
+              <Link
+                to="/team"
+                className="inline-flex items-center gap-1 rounded border border-zinc-900 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-zinc-800 dark:border-emerald-500/40 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+              >
+                <Plus className="h-3 w-3" />
+                Member
+              </Link>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+          >
+            <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+            SYNC
+          </button>
+        </div>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="mb-6 flex items-center gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="mb-3 flex items-center gap-2 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
         >
-          <AlertCircle className="h-4 w-4 shrink-0" />
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {loading && !data ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white"
-            />
-          ))}
+        <div className="grid gap-3">
+          <div className="h-20 animate-pulse rounded border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]" />
+          <div className="grid gap-3 lg:grid-cols-2">
+            <div className="h-64 animate-pulse rounded border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]" />
+            <div className="h-64 animate-pulse rounded border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]" />
+          </div>
         </div>
       ) : data ? (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <KpiCard
-              label="Total Projects"
-              value={data.total_projects}
-              icon={<FolderKanban className="h-5 w-5 text-indigo-600" />}
-              accent="bg-indigo-50"
+        <div className="space-y-3">
+          {/* Data-Dense 6-Cell KPI Telemetry Strip */}
+          <div className="grid grid-cols-2 divide-x divide-y divide-zinc-200 overflow-hidden rounded border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#111114] sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+            <MetricCell label="PROJECTS" value={data.total_projects} meta="active repos" />
+            <MetricCell label="SEATS" value={data.total_employees} meta="active users" />
+            <MetricCell label="TASKS" value={data.total_tasks} meta="tracked total" />
+            <MetricCell
+              label="IN_PROGRESS"
+              value={data.status_counts.in_progress}
+              accent="text-cyan-600 dark:text-cyan-400"
+              meta="currently active"
             />
-            <KpiCard
-              label="Active Employees"
-              value={data.total_employees}
-              icon={<Users className="h-5 w-5 text-sky-600" />}
-              accent="bg-sky-50"
+            <MetricCell
+              label="IN_REVIEW"
+              value={data.status_counts.in_review}
+              accent="text-amber-600 dark:text-amber-400"
+              meta="awaiting signoff"
             />
-            <KpiCard
-              label="Total Tasks"
-              value={data.total_tasks}
-              icon={<CheckSquare className="h-5 w-5 text-amber-600" />}
-              accent="bg-amber-50"
-            />
-            <KpiCard
-              label="Completion Rate"
+            <MetricCell
+              label="COMPLETION"
               value={`${overallCompletion}%`}
-              subtitle={`${data.status_counts.completed} of ${data.total_tasks} done`}
-              icon={<TrendingUp className="h-5 w-5 text-emerald-600" />}
-              accent="bg-emerald-50"
+              accent="text-emerald-600 dark:text-emerald-400"
+              meta={`${data.status_counts.completed}/${data.total_tasks} closed`}
             />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    Activity (Last 14 Days)
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Daily project, task, and team actions
-                  </p>
-                </div>
-                <Activity className="h-4 w-4 text-slate-400" />
+          {/* Workflow Segmented Bar */}
+          <section className="rounded border border-zinc-200 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-[#111114]">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-medium uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+                Pipeline Distribution
+              </span>
+              <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] tabular-nums text-zinc-600 dark:text-zinc-400">
+                <LegendDot color="bg-zinc-400" label="todo" count={data.status_counts.todo} />
+                <LegendDot color="bg-cyan-500" label="in_progress" count={data.status_counts.in_progress} />
+                <LegendDot color="bg-amber-500" label="in_review" count={data.status_counts.in_review} />
+                <LegendDot color="bg-emerald-500" label="completed" count={data.status_counts.completed} />
+              </div>
+            </div>
+            <div className="flex h-2 w-full overflow-hidden rounded-sm bg-zinc-200/80 dark:bg-zinc-800">
+              {totalTasks > 0 && (
+                <>
+                  <div
+                    className="h-full bg-zinc-400 transition-all duration-300"
+                    style={{ width: `${pct(data.status_counts.todo)}%` }}
+                  />
+                  <div
+                    className="h-full bg-cyan-500 transition-all duration-300"
+                    style={{ width: `${pct(data.status_counts.in_progress)}%` }}
+                  />
+                  <div
+                    className="h-full bg-amber-500 transition-all duration-300"
+                    style={{ width: `${pct(data.status_counts.in_review)}%` }}
+                  />
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${pct(data.status_counts.completed)}%` }}
+                  />
+                </>
+              )}
+            </div>
+          </section>
+
+          {/* Dual Analytical Panels */}
+          <div className="grid gap-3 lg:grid-cols-2">
+            <section className="rounded border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#111114]">
+              <div className="mb-3 flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800/80">
+                <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                  Activity Velocity · 14D
+                </span>
+                <span className="font-mono text-[11px] tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {eventsLast14d} events
+                </span>
               </div>
               <ActivityAreaChart data={data.activity_chart} />
             </section>
 
-            <section className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="mb-4">
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Tasks by Status
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Distribution across workflow stages
-                </p>
+            <section className="rounded border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#111114]">
+              <div className="mb-3 flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800/80">
+                <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                  Workflow Status Volume
+                </span>
+                <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                  {totalTasks} total
+                </span>
               </div>
               <StatusBarChart counts={data.status_counts} />
             </section>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Project Progress
-                </h2>
+          {/* Dual Dense Matrices */}
+          <div className="grid gap-3 lg:grid-cols-2">
+            {/* Project Health Matrix */}
+            <section className="overflow-hidden rounded border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]">
+              <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-800 dark:bg-[#16161b]">
+                <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                  Project Health ({data.project_progress.length})
+                </span>
                 <Link
                   to="/projects"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                  className="inline-flex items-center gap-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
                 >
-                  View all <ArrowRight className="h-3.5 w-3.5" />
+                  all <ArrowUpRight className="h-3 w-3" />
                 </Link>
               </div>
               {data.project_progress.length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-500">
-                  No projects yet.
-                </p>
-              ) : (
-                <div className="space-y-4">
-                  {data.project_progress.map((project) => (
-                    <Link
-                      key={project.id}
-                      to={`/projects/${project.id}`}
-                      className="block rounded-lg p-2 transition-colors hover:bg-slate-50"
-                    >
-                      <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
-                        <span className="truncate font-medium text-slate-800">
-                          {project.name}
-                        </span>
-                        <span className="shrink-0 text-xs text-slate-500">
-                          {project.completed_tasks}/{project.total_tasks} ·{" "}
-                          <strong className="text-slate-800">
-                            {project.completion_percentage}%
-                          </strong>
-                        </span>
-                      </div>
-                      <ProgressBar
-                        percentage={project.completion_percentage}
-                        size="sm"
-                      />
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Team Workload
-                </h2>
-                <Link
-                  to="/team"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
-                >
-                  Directory <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-              {data.employee_distribution.length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-500">
-                  No active employees yet.
+                <p className="px-3.5 py-8 text-center font-mono text-xs text-zinc-500">
+                  no projects created
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
-                        <th className="pb-2 pr-3">Employee</th>
-                        <th className="px-2 pb-2 text-right">Assigned</th>
-                        <th className="pb-2 pl-2 text-right">Completed</th>
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-zinc-100 font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:border-zinc-800/80 dark:text-zinc-500">
+                      <tr>
+                        <th className="px-3.5 py-2 font-medium">Project</th>
+                        <th className="w-36 px-2 py-2 font-medium">Health</th>
+                        <th className="px-2 py-2 text-right font-medium">Done</th>
+                        <th className="px-3.5 py-2 text-right font-medium">Pct</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {data.employee_distribution.map((emp) => (
-                        <tr key={emp.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 pr-3">
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                      {data.project_progress.map((project) => (
+                        <tr
+                          key={project.id}
+                          className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                        >
+                          <td className="px-3.5 py-2">
                             <Link
-                              to={`/team/${emp.id}`}
-                              className="flex items-center gap-2.5"
+                              to={`/projects/${project.id}`}
+                              className="font-medium text-zinc-900 hover:text-emerald-600 dark:text-zinc-100 dark:hover:text-emerald-400"
                             >
-                              <Avatar
-                                name={emp.name}
-                                url={emp.avatar_url}
-                                size="sm"
-                              />
-                              <div className="min-w-0">
-                                <p className="truncate font-medium text-slate-800">
-                                  {emp.name}
-                                </p>
-                                <p className="truncate text-xs text-slate-500">
-                                  {emp.job_title || emp.email}
-                                </p>
-                              </div>
+                              {project.name}
                             </Link>
                           </td>
-                          <td className="px-2 py-2.5 text-right font-medium text-slate-700">
-                            {emp.assigned_tasks}
+                          <td className="px-2 py-2">
+                            <ProgressBar
+                              percentage={project.completion_percentage}
+                              size="xs"
+                            />
                           </td>
-                          <td className="py-2.5 pl-2 text-right font-medium text-emerald-700">
-                            {emp.completed_tasks}
+                          <td className="px-2 py-2 text-right font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                            {project.completed_tasks}/{project.total_tasks}
+                          </td>
+                          <td className="px-3.5 py-2 text-right font-mono font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                            {project.completion_percentage.toFixed(0)}%
                           </td>
                         </tr>
                       ))}
@@ -255,56 +291,142 @@ export function DashboardPage() {
                 </div>
               )}
             </section>
+
+            {/* Team Utilization Matrix */}
+            <section className="overflow-hidden rounded border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]">
+              <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-800 dark:bg-[#16161b]">
+                <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                  Team Load ({data.employee_distribution.length})
+                </span>
+                <Link
+                  to="/team"
+                  className="inline-flex items-center gap-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+                >
+                  all <ArrowUpRight className="h-3 w-3" />
+                </Link>
+              </div>
+              {data.employee_distribution.length === 0 ? (
+                <p className="px-3.5 py-8 text-center font-mono text-xs text-zinc-500">
+                  no active seats
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-zinc-100 font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:border-zinc-800/80 dark:text-zinc-500">
+                      <tr>
+                        <th className="px-3.5 py-2 font-medium">Employee</th>
+                        <th className="px-2 py-2 text-right font-medium">Asgn</th>
+                        <th className="px-2 py-2 text-right font-medium">Done</th>
+                        <th className="px-3.5 py-2 text-right font-medium">Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                      {data.employee_distribution.map((emp) => {
+                        const rate =
+                          emp.assigned_tasks > 0
+                            ? Math.round((emp.completed_tasks / emp.assigned_tasks) * 100)
+                            : 0;
+                        return (
+                          <tr
+                            key={emp.id}
+                            className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                          >
+                            <td className="px-3.5 py-2">
+                              <Link
+                                to={`/team/${emp.id}`}
+                                className="flex items-center gap-2 hover:text-emerald-600 dark:hover:text-emerald-400"
+                              >
+                                <Avatar name={emp.name} url={emp.avatar_url} size="xs" />
+                                <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                                  {emp.name}
+                                </span>
+                              </Link>
+                            </td>
+                            <td className="px-2 py-2 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-300">
+                              {emp.assigned_tasks}
+                            </td>
+                            <td className="px-2 py-2 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                              {emp.completed_tasks}
+                            </td>
+                            <td className="px-3.5 py-2 text-right font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                              {rate}%
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           </div>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="mb-4 text-sm font-semibold text-slate-900">
-              Recent Activity
-            </h2>
+          {/* Dense Audit Event Stream */}
+          <section className="overflow-hidden rounded border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]">
+            <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-800 dark:bg-[#16161b]">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                Audit Event Stream
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                latest {data.recent_activity.length}
+              </span>
+            </div>
             {data.recent_activity.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">
-                Activity will appear here as your team creates and updates work.
+              <p className="px-3.5 py-8 text-center font-mono text-xs text-zinc-500">
+                no events recorded yet
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">
-                {data.recent_activity.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-                  >
-                    <p className="text-slate-700">
-                      <span className="font-medium text-slate-900">
-                        {item.actor_name}
-                      </span>{" "}
-                      {actionLabel(item.action)}
-                      {item.task_title ? (
-                        <>
-                          {" "}
-                          <span className="font-medium text-slate-900">
-                            {item.task_title}
-                          </span>
-                        </>
-                      ) : item.project_name ? (
-                        <>
-                          {" "}
-                          <span className="font-medium text-slate-900">
-                            {item.project_name}
-                          </span>
-                        </>
-                      ) : null}
-                      {item.project_name && item.task_title && (
-                        <span className="text-slate-500">
-                          {" "}
-                          in {item.project_name}
-                        </span>
-                      )}
-                    </p>
-                    <span className="shrink-0 text-xs text-slate-400">
-                      {formatRelativeTime(item.created_at)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                    {data.recent_activity.map((item) => {
+                      const tag = actionTag(item.action);
+                      return (
+                        <tr
+                          key={item.id}
+                          className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                        >
+                          <td className="w-24 whitespace-nowrap px-3.5 py-2 font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
+                            {formatRelativeTime(item.created_at)}
+                          </td>
+                          <td className="w-24 whitespace-nowrap px-2 py-2">
+                            <span
+                              className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider ${tag.className}`}
+                            >
+                              {tag.label}
+                            </span>
+                          </td>
+                          <td className="px-2 py-2 text-zinc-700 dark:text-zinc-300">
+                            <span className="font-medium text-zinc-950 dark:text-zinc-100">
+                              {item.actor_name}
+                            </span>{" "}
+                            <span className="text-zinc-500 dark:text-zinc-400">
+                              {actionLabel(item.action)}
+                            </span>
+                            {item.task_title ? (
+                              <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                                {" "}
+                                {item.task_title}
+                              </span>
+                            ) : item.project_name ? (
+                              <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                                {" "}
+                                {item.project_name}
+                              </span>
+                            ) : null}
+                            {item.project_name && item.task_title && (
+                              <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+                                {" "}
+                                [{item.project_name}]
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>
@@ -313,33 +435,46 @@ export function DashboardPage() {
   );
 }
 
-function KpiCard({
+function MetricCell({
   label,
   value,
-  subtitle,
-  icon,
-  accent,
+  meta,
+  accent = "text-zinc-950 dark:text-zinc-50",
 }: {
   label: string;
   value: number | string;
-  subtitle?: string;
-  icon: ReactNode;
-  accent: string;
+  meta: string;
+  accent?: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            {label}
-          </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-            {value}
-          </p>
-          {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
-        </div>
-        <div className={`rounded-lg p-2.5 ${accent}`}>{icon}</div>
-      </div>
+    <div className="px-3.5 py-2.5">
+      <p className="font-mono text-[10px] font-medium uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+        {label}
+      </p>
+      <p className={`mt-1 font-mono text-2xl font-semibold tabular-nums tracking-tight ${accent}`}>
+        {value}
+      </p>
+      <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-500">
+        {meta}
+      </p>
     </div>
+  );
+}
+
+function LegendDot({
+  color,
+  label,
+  count,
+}: {
+  color: string;
+  label: string;
+  count: number;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`h-1.5 w-1.5 rounded-sm ${color}`} />
+      <span>{label}</span>
+      <strong className="text-zinc-900 dark:text-zinc-200">{count}</strong>
+    </span>
   );
 }

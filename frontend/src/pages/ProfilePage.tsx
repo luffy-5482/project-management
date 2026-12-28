@@ -5,6 +5,11 @@ import { Avatar, RoleBadge } from "../components/StatusBadge";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
+const inputCls =
+  "w-full rounded-md border border-zinc-300 bg-zinc-50/60 px-3 py-2 text-sm text-zinc-950 dark:border-zinc-700 dark:bg-[#09090b] dark:text-zinc-100";
+const labelCls =
+  "mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400";
+
 export function ProfilePage() {
   const { user, setUser } = useAuth();
 
@@ -44,7 +49,7 @@ export function ProfilePage() {
         avatar_url: avatarUrl.trim() || null,
       });
       setUser(updated);
-      setProfileMsg("Profile updated successfully.");
+      setProfileMsg("Profile saved.");
     } catch (err) {
       setProfileErr(
         err instanceof ApiError ? err.message : "Failed to update profile."
@@ -68,7 +73,7 @@ export function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setPwMsg("Password updated successfully.");
+      setPwMsg("Password updated.");
     } catch (err) {
       setPwErr(
         err instanceof ApiError ? err.message : "Failed to change password."
@@ -80,40 +85,40 @@ export function ProfilePage() {
 
   return (
     <AppShell>
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          My Profile
+      <div className="mb-8 border-b border-zinc-200 pb-5 dark:border-zinc-800">
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+          Profile
         </h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          Manage your public profile details and account password.
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          Manage your public details and account security.
         </p>
       </div>
 
       {user && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <section className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-2">
-            <div className="mb-6 flex items-center gap-4">
+        <div className="grid gap-8 lg:grid-cols-3">
+          <section className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111114] lg:col-span-2">
+            <div className="mb-6 flex items-center gap-4 border-b border-zinc-100 pb-5 dark:border-zinc-800">
               <Avatar name={user.name} url={user.avatar_url} size="lg" />
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-100">
                   {user.name}
                 </h2>
-                <p className="text-sm text-slate-500">{user.email}</p>
-                <div className="mt-1">
+                <p className="font-mono text-xs text-zinc-500">{user.email}</p>
+                <div className="mt-1.5">
                   <RoleBadge role={user.role} />
                 </div>
               </div>
             </div>
 
             {profileMsg && (
-              <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <div className="mb-4 flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 {profileMsg}
               </div>
             )}
             {profileErr && (
-              <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
-                <AlertCircle className="h-4 w-4 shrink-0" />
+              <div className="mb-4 flex items-center gap-2 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                 {profileErr}
               </div>
             )}
@@ -121,107 +126,95 @@ export function ProfilePage() {
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                    Display name
-                  </label>
+                  <label className={labelCls}>Display name</label>
                   <input
                     required
                     maxLength={120}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                    Job title
-                  </label>
+                  <label className={labelCls}>Job title</label>
                   <input
                     maxLength={120}
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
-                    placeholder="e.g. Senior Engineer"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    placeholder="Senior Engineer"
+                    className={inputCls}
                   />
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Avatar URL (optional)
-                </label>
+                <label className={labelCls}>Avatar URL</label>
                 <input
                   type="url"
                   maxLength={2048}
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
                   placeholder="https://example.com/avatar.png"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Bio
-                </label>
+                <label className={labelCls}>Bio</label>
                 <textarea
                   rows={4}
                   maxLength={2000}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Tell your team what you work on..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  placeholder="What do you work on?"
+                  className={inputCls}
                 />
               </div>
               <div className="flex justify-end pt-1">
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  className="rounded-md bg-zinc-950 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
                 >
-                  {saving ? "Saving..." : "Save profile"}
+                  {saving ? "Saving..." : "Save changes"}
                 </button>
               </div>
             </form>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 className="text-base font-semibold text-slate-900">
-              Change password
+          <section className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111114]">
+            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+              Password
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Use a strong password of at least 8 characters.
+            <p className="mt-1 text-xs text-zinc-500">
+              Minimum 8 characters.
             </p>
 
             {pwMsg && (
-              <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <div className="mt-4 flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 {pwMsg}
               </div>
             )}
             {pwErr && (
-              <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                <AlertCircle className="h-4 w-4 shrink-0" />
+              <div className="mt-4 flex items-center gap-2 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                 {pwErr}
               </div>
             )}
 
             <form onSubmit={handleChangePassword} className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Current password
-                </label>
+                <label className={labelCls}>Current password</label>
                 <input
                   required
                   type="password"
                   autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  New password
-                </label>
+                <label className={labelCls}>New password</label>
                 <input
                   required
                   minLength={8}
@@ -230,13 +223,11 @@ export function ProfilePage() {
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Confirm new password
-                </label>
+                <label className={labelCls}>Confirm password</label>
                 <input
                   required
                   minLength={8}
@@ -245,13 +236,13 @@ export function ProfilePage() {
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={inputCls}
                 />
               </div>
               <button
                 type="submit"
                 disabled={pwSaving}
-                className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                className="w-full rounded-md border border-zinc-900 bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700"
               >
                 {pwSaving ? "Updating..." : "Update password"}
               </button>

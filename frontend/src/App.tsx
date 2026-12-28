@@ -12,8 +12,8 @@ function HomeRedirect() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-[#09090b]">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-emerald-500 dark:border-zinc-800 dark:border-t-emerald-400" />
       </div>
     );
   }

@@ -2,25 +2,45 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   FolderKanban,
-  LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
-  UserCircle2,
+  Moon,
+  Sun,
+  User,
   Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { useTheme } from "../lib/theme";
 import { Avatar, RoleBadge } from "./StatusBadge";
 
 const NAV_ITEMS = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Overview", icon: LayoutGrid },
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/team", label: "Team", icon: Users },
-  { to: "/profile", label: "My Profile", icon: UserCircle2 },
+  { to: "/profile", label: "Profile", icon: User },
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+function routeTitle(pathname: string): string {
+  if (pathname.startsWith("/dashboard")) return "Overview / Operations";
+  if (pathname.startsWith("/projects/")) return "Projects / Detail";
+  if (pathname.startsWith("/projects")) return "Projects";
+  if (pathname.startsWith("/team/")) return "Team / Profile";
+  if (pathname.startsWith("/team")) return "Team";
+  if (pathname.startsWith("/profile")) return "Account / Profile";
+  return "Workspace";
+}
+
+export function AppShell({
+  children,
+  dense = false,
+}: {
+  children: ReactNode;
+  dense?: boolean;
+}) {
   const { user, loading, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -37,8 +57,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (loading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-[#09090b]">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-emerald-500 dark:border-zinc-800 dark:border-t-emerald-400" />
       </div>
     );
   }
@@ -49,20 +69,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
+    <div className="flex h-full flex-col bg-white dark:bg-[#0c0c0f]">
+      {/* Brand mark */}
+      <div className="flex h-12 items-center gap-2.5 border-b border-zinc-200 px-4 dark:border-zinc-800/80">
+        <span className="flex h-6 w-6 items-center justify-center rounded border border-zinc-900 bg-zinc-900 font-mono text-[10px] font-bold text-white dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-400">
           PF
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900">
-            ProjectFlow
-          </p>
-          <p className="truncate text-[11px] text-slate-500">Team Workspace</p>
-        </div>
+        </span>
+        <span className="font-mono text-xs font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+          PROJECTFLOW
+        </span>
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-4">
+      {/* Navigation */}
+      <nav className="flex-1 space-y-0.5 px-2.5 py-3">
+        <p className="mb-2 px-2 font-mono text-[10px] font-medium uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+          Workspace
+        </p>
         {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
           const active =
             location.pathname === to || location.pathname.startsWith(`${to}/`);
@@ -70,14 +92,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               key={to}
               to={to}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+              className={`group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
                 active
-                  ? "bg-indigo-50 text-indigo-700"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "bg-zinc-900 text-white dark:bg-zinc-800/90 dark:text-zinc-50"
+                  : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
               }`}
             >
               <Icon
-                className={`h-4 w-4 ${active ? "text-indigo-600" : "text-slate-400"}`}
+                className={`h-3.5 w-3.5 ${
+                  active
+                    ? "text-emerald-400"
+                    : "text-zinc-400 group-hover:text-zinc-700 dark:text-zinc-500 dark:group-hover:text-zinc-300"
+                }`}
               />
               {label}
             </Link>
@@ -85,24 +111,28 @@ export function AppShell({ children }: { children: ReactNode }) {
         })}
       </nav>
 
-      <div className="border-t border-slate-200 p-4">
-        <div className="flex items-center gap-3">
-          <Avatar name={user.name} url={user.avatar_url} size="md" />
+      {/* Account footer */}
+      <div className="border-t border-zinc-200 p-3 dark:border-zinc-800/80">
+        <Link
+          to="/profile"
+          className="flex items-center gap-2.5 rounded-md p-1.5 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
+        >
+          <Avatar name={user.name} url={user.avatar_url} size="sm" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-slate-900">
+            <p className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
               {user.name}
             </p>
             <div className="mt-0.5">
               <RoleBadge role={user.role} />
             </div>
           </div>
-        </div>
+        </Link>
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-3.5 w-3.5" />
           Sign out
         </button>
       </div>
@@ -110,9 +140,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 lg:flex">
+    <div className="min-h-screen bg-zinc-50 dark:bg-[#09090b] lg:flex">
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:fixed lg:inset-y-0 lg:block">
+      <aside className="hidden w-56 shrink-0 border-r border-zinc-200 dark:border-zinc-800/80 lg:fixed lg:inset-y-0 lg:block">
         {sidebarContent}
       </aside>
 
@@ -120,40 +150,65 @@ export function AppShell({ children }: { children: ReactNode }) {
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="fixed inset-y-0 left-0 w-64 bg-white shadow-xl">
+          <aside className="fixed inset-y-0 left-0 w-56 border-r border-zinc-200 shadow-2xl dark:border-zinc-800">
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Close navigation"
-              className="absolute right-3 top-4 rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              className="absolute right-2.5 top-3 rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
             {sidebarContent}
           </aside>
         </div>
       )}
 
-      {/* Main area */}
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation"
-            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <span className="text-sm font-semibold text-slate-900">
-            ProjectFlow
-          </span>
+      {/* Main column */}
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-56">
+        {/* Sleek top utility bar */}
+        <header className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur-sm dark:border-zinc-800/80 dark:bg-[#09090b]/90 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
+              className="rounded p-1 text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-400 dark:hover:bg-zinc-800 lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+              {routeTitle(location.pathname)}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {user.role === "admin" ? "admin console" : "member view"}
+            </span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              title={isDark ? "Light mode" : "Dark mode"}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition-colors hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+            >
+              {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+          </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main
+          className={`mx-auto w-full flex-1 ${
+            dense
+              ? "max-w-[1440px] px-4 py-4 sm:px-5"
+              : "max-w-5xl px-4 py-8 sm:px-6"
+          }`}
+        >
           {children}
         </main>
       </div>

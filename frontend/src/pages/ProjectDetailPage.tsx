@@ -29,6 +29,13 @@ import type {
   TaskStatus,
 } from "../lib/types";
 
+const inputCls =
+  "w-full rounded-md border border-zinc-300 bg-zinc-50/60 px-3 py-2 text-sm text-zinc-950 disabled:opacity-60 dark:border-zinc-700 dark:bg-[#09090b] dark:text-zinc-100";
+const filterCls =
+  "rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-300";
+const labelCls =
+  "mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400";
+
 export function ProjectDetailPage() {
   const { id: projectId } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -261,16 +268,16 @@ export function ProjectDetailPage() {
     <AppShell>
       <Link
         to="/projects"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800"
+        className="mb-5 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-500 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
       >
-        <ArrowLeft className="h-4 w-4" />
-        Back to projects
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Projects
       </Link>
 
       {error && (
         <div
           role="alert"
-          className="mb-6 flex items-center gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="mb-5 flex items-center gap-2 rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
@@ -278,37 +285,38 @@ export function ProjectDetailPage() {
       )}
 
       {project && (
-        <section className="mb-6 rounded-xl border border-slate-200 bg-white p-6">
+        <header className="mb-8 border-b border-zinc-200 pb-6 dark:border-zinc-800">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                 {project.name}
               </h1>
-              <p className="mt-1.5 text-sm text-slate-600">
-                {project.description || "No description provided."}
-              </p>
-              <p className="mt-2 text-xs text-slate-400">
-                Created by {project.creator_name} on{" "}
-                {formatShortDate(project.created_at)}
+              {project.description && (
+                <p className="mt-1.5 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">
+                  {project.description}
+                </p>
+              )}
+              <p className="mt-2 font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+                by {project.creator_name} · {formatShortDate(project.created_at)}
               </p>
             </div>
 
             {isAdmin && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={openEditProject}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <Pencil className="h-3 w-3" />
                   Edit
                 </button>
                 <button
                   type="button"
                   onClick={handleDeleteProject}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:bg-[#111114] dark:text-rose-400 dark:hover:bg-rose-500/10"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3 w-3" />
                   Delete
                 </button>
                 <button
@@ -317,45 +325,46 @@ export function ProjectDetailPage() {
                     setTaskFormError(null);
                     setCreateTaskOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-3.5 w-3.5" />
                   New task
                 </button>
               </div>
             )}
           </div>
 
-          <div className="mt-5 max-w-md space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">
-                {project.completed_tasks} of {project.total_tasks} tasks completed
+          <div className="mt-5 max-w-sm space-y-1.5">
+            <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+              <span>
+                {project.completed_tasks} / {project.total_tasks} completed
               </span>
-              <span className="font-semibold text-slate-900">
-                {project.completion_percentage}%
+              <span className="font-semibold text-zinc-950 dark:text-zinc-100">
+                {project.completion_percentage.toFixed(0)}%
               </span>
             </div>
-            <ProgressBar percentage={project.completion_percentage} />
+            <ProgressBar percentage={project.completion_percentage} size="xs" />
           </div>
-        </section>
+        </header>
       )}
 
-      <div className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="relative lg:col-span-2">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+      {/* Minimal inline toolbar */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
           <input
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search tasks by title or description..."
-            className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400"
+            placeholder="Search tasks..."
+            className="w-full rounded-md border border-zinc-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-100 dark:placeholder:text-zinc-600"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as TaskStatus | "")}
           aria-label="Filter by status"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+          className={filterCls}
         >
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map((opt) => (
@@ -368,7 +377,7 @@ export function ProjectDetailPage() {
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value as TaskPriority | "")}
           aria-label="Filter by priority"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+          className={filterCls}
         >
           <option value="">All priorities</option>
           {PRIORITY_OPTIONS.map((opt) => (
@@ -381,7 +390,7 @@ export function ProjectDetailPage() {
           value={assigneeFilter}
           onChange={(e) => setAssigneeFilter(e.target.value)}
           aria-label="Filter by assignee"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+          className={filterCls}
         >
           <option value="">All assignees</option>
           {employees.map((emp) => (
@@ -390,91 +399,95 @@ export function ProjectDetailPage() {
             </option>
           ))}
         </select>
-        <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-5">
-          <span className="text-xs font-medium text-slate-500">Sort by:</span>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as TaskSortBy)}
-            aria-label="Sort field"
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-          >
-            <option value="created_at">Created date</option>
-            <option value="priority">Priority (Critical &gt; Low)</option>
-          </select>
-          <select
-            value={sortDir}
-            onChange={(e) => setSortDir(e.target.value as SortDir)}
-            aria-label="Sort direction"
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-          >
-            <option value="desc">Descending</option>
-            <option value="asc">Ascending</option>
-          </select>
-        </div>
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as TaskSortBy)}
+          aria-label="Sort field"
+          className={filterCls}
+        >
+          <option value="created_at">Sort: Date</option>
+          <option value="priority">Sort: Priority</option>
+        </select>
+        <select
+          value={sortDir}
+          onChange={(e) => setSortDir(e.target.value as SortDir)}
+          aria-label="Sort direction"
+          className={filterCls}
+        >
+          <option value="desc">Desc</option>
+          <option value="asc">Asc</option>
+        </select>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      {/* Hairline Task List */}
+      <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">
-            Loading tasks...
+          <div className="py-12 text-center font-mono text-xs text-zinc-500">
+            loading tasks...
           </div>
         ) : tasks.length === 0 ? (
-          <div className="p-12 text-center">
-            <p className="text-sm font-medium text-slate-800">No tasks found</p>
-            <p className="mt-1 text-sm text-slate-500">
-              Try adjusting your filters or create a new task.
+          <div className="py-14 text-center">
+            <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+              No tasks found
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Adjust filters or create a new task.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-zinc-200 bg-zinc-50 font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-[#16161b] dark:text-zinc-500">
                 <tr>
-                  <th className="px-5 py-3">Task</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Priority</th>
-                  <th className="px-4 py-3">Assignee</th>
-                  <th className="px-4 py-3">Created</th>
+                  <th className="px-4 py-2.5 font-medium">Task</th>
+                  <th className="px-3 py-2.5 font-medium">Status</th>
+                  <th className="px-3 py-2.5 font-medium">Priority</th>
+                  <th className="px-3 py-2.5 font-medium">Assignee</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Created</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                 {tasks.map((task) => (
                   <tr
                     key={task.id}
                     onClick={() => openTaskModal(task)}
-                    className="cursor-pointer transition-colors hover:bg-slate-50"
+                    className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
                   >
-                    <td className="px-5 py-3.5">
-                      <p className="font-medium text-slate-900">{task.title}</p>
+                    <td className="px-4 py-3">
+                      <p className="text-[13px] font-medium text-zinc-950 dark:text-zinc-100">
+                        {task.title}
+                      </p>
                       {task.description && (
-                        <p className="mt-0.5 line-clamp-1 max-w-md text-xs text-slate-500">
+                        <p className="mt-0.5 line-clamp-1 max-w-md text-[11px] text-zinc-500 dark:text-zinc-500">
                           {task.description}
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-3 py-3">
                       <StatusBadge status={task.status} />
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-3 py-3">
                       <PriorityBadge priority={task.priority} />
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-3 py-3">
                       {task.assignee ? (
                         <div className="flex items-center gap-2">
                           <Avatar
                             name={task.assignee.name}
                             url={task.assignee.avatar_url}
-                            size="sm"
+                            size="xs"
                           />
-                          <span className="text-slate-700">
+                          <span className="text-zinc-700 dark:text-zinc-300">
                             {task.assignee.name}
                           </span>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400">Unassigned</span>
+                        <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-600">
+                          unassigned
+                        </span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-500">
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
                       {formatShortDate(task.created_at)}
                     </td>
                   </tr>
@@ -485,6 +498,7 @@ export function ProjectDetailPage() {
         )}
       </div>
 
+      {/* Edit project modal */}
       <Modal
         open={editProjectOpen}
         onClose={() => setEditProjectOpen(false)}
@@ -492,99 +506,89 @@ export function ProjectDetailPage() {
       >
         <form onSubmit={handleUpdateProject} className="space-y-4">
           {projError && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
               {projError}
             </div>
           )}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Project name
-            </label>
+            <label className={labelCls}>Name</label>
             <input
               required
               maxLength={200}
               value={projName}
               onChange={(e) => setProjName(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={inputCls}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Description
-            </label>
+            <label className={labelCls}>Description</label>
             <textarea
-              rows={4}
+              rows={3}
               maxLength={10000}
               value={projDesc}
               onChange={(e) => setProjDesc(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={inputCls}
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setEditProjectOpen(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={projSaving}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="rounded-md bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
             >
-              {projSaving ? "Saving..." : "Save changes"}
+              {projSaving ? "Saving..." : "Save"}
             </button>
           </div>
         </form>
       </Modal>
 
+      {/* Create task modal */}
       <Modal
         open={createTaskOpen}
         onClose={() => setCreateTaskOpen(false)}
         title="New task"
-        description="Assign an owner, priority, and initial status."
       >
         <form onSubmit={handleCreateTask} className="space-y-4">
           {taskFormError && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
               {taskFormError}
             </div>
           )}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Title
-            </label>
+            <label className={labelCls}>Title</label>
             <input
               required
               maxLength={200}
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="e.g. Implement OAuth callback"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={inputCls}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Description
-            </label>
+            <label className={labelCls}>Description</label>
             <textarea
               rows={3}
               maxLength={10000}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={inputCls}
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Status
-              </label>
+              <label className={labelCls}>Status</label>
               <select
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value as TaskStatus)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className={inputCls}
               >
                 {STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -594,13 +598,11 @@ export function ProjectDetailPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Priority
-              </label>
+              <label className={labelCls}>Priority</label>
               <select
                 value={newPriority}
                 onChange={(e) => setNewPriority(e.target.value as TaskPriority)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className={inputCls}
               >
                 {PRIORITY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -611,13 +613,11 @@ export function ProjectDetailPage() {
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Assignee
-            </label>
+            <label className={labelCls}>Assignee</label>
             <select
               value={newAssigneeId}
               onChange={(e) => setNewAssigneeId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={inputCls}
             >
               <option value="">Unassigned</option>
               {activeEmployees.map((emp) => (
@@ -631,14 +631,14 @@ export function ProjectDetailPage() {
             <button
               type="button"
               onClick={() => setCreateTaskOpen(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={taskSaving}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="rounded-md bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
             >
               {taskSaving ? "Creating..." : "Create task"}
             </button>
@@ -646,6 +646,7 @@ export function ProjectDetailPage() {
         </form>
       </Modal>
 
+      {/* Task detail / edit modal */}
       <Modal
         open={activeTask !== null}
         onClose={() => setActiveTask(null)}
@@ -654,53 +655,47 @@ export function ProjectDetailPage() {
         }
         description={
           activeTask
-            ? `Created by ${activeTask.creator.name} on ${formatShortDate(activeTask.created_at)}`
+            ? `${activeTask.creator.name} · ${formatShortDate(activeTask.created_at)}`
             : undefined
         }
       >
         {activeTask && (
           <form onSubmit={handleUpdateTask} className="space-y-4">
             {editError && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
                 {editError}
               </div>
             )}
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Title
-              </label>
+              <label className={labelCls}>Title</label>
               <input
                 required
                 disabled={!canEditTask(activeTask)}
                 maxLength={200}
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-600"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Description
-              </label>
+              <label className={labelCls}>Description</label>
               <textarea
                 rows={3}
                 disabled={!canEditTask(activeTask)}
                 maxLength={10000}
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-600"
+                className={inputCls}
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Status
-                </label>
+                <label className={labelCls}>Status</label>
                 <select
                   disabled={!canEditTask(activeTask)}
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as TaskStatus)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-600"
+                  className={inputCls}
                 >
                   {STATUS_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -710,14 +705,12 @@ export function ProjectDetailPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Priority
-                </label>
+                <label className={labelCls}>Priority</label>
                 <select
                   disabled={!canEditTask(activeTask)}
                   value={editPriority}
                   onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-600"
+                  className={inputCls}
                 >
                   {PRIORITY_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -728,14 +721,12 @@ export function ProjectDetailPage() {
               </div>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Assignee
-              </label>
+              <label className={labelCls}>Assignee</label>
               <select
                 disabled={!isAdmin}
                 value={editAssigneeId}
                 onChange={(e) => setEditAssigneeId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-600"
+                className={inputCls}
               >
                 <option value="">Unassigned</option>
                 {employees.map((emp) => (
@@ -750,8 +741,8 @@ export function ProjectDetailPage() {
                 ))}
               </select>
               {!isAdmin && canEditTask(activeTask) && (
-                <p className="mt-1 text-xs text-slate-400">
-                  Only admins can reassign tasks.
+                <p className="mt-1 font-mono text-[10px] text-zinc-400">
+                  only admins can reassign tasks
                 </p>
               )}
             </div>
@@ -761,9 +752,9 @@ export function ProjectDetailPage() {
                 <button
                   type="button"
                   onClick={() => void handleDeleteTask(activeTask.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-3.5 w-3.5" />
                   Delete
                 </button>
               ) : (
@@ -774,7 +765,7 @@ export function ProjectDetailPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTask(null)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-md border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
                   Close
                 </button>
@@ -782,9 +773,9 @@ export function ProjectDetailPage() {
                   <button
                     type="submit"
                     disabled={editSaving}
-                    className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                    className="rounded-md bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
                   >
-                    {editSaving ? "Saving..." : "Save changes"}
+                    {editSaving ? "Saving..." : "Save"}
                   </button>
                 )}
               </div>
