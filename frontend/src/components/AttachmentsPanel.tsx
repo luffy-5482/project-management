@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import { Download, Eye, FileText, Image as ImageIcon, Trash2, Upload } from "lucide-react";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useSyncHandler } from "../lib/sync";
 import { formatBytes, formatShortDate } from "../lib/format";
 import type { Attachment } from "../lib/types";
 import { Modal } from "./Modal";
@@ -45,6 +46,8 @@ export function AttachmentsPanel({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useSyncHandler(load);
 
   useEffect(() => {
     return () => {

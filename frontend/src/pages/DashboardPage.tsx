@@ -17,6 +17,7 @@ import { ProgressBar } from "../components/ProgressBar";
 import { Avatar } from "../components/StatusBadge";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useSync, useSyncHandler } from "../lib/sync";
 import { actionLabel, formatRelativeTime } from "../lib/format";
 import type { DashboardSummary } from "../lib/types";
 
@@ -51,15 +52,16 @@ function actionTag(action: string): { label: string; className: string } {
 
 export function DashboardPage() {
   const { isAdmin } = useAuth();
+  const { syncing, triggerSync } = useSync();
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (forceRefresh = false) => {
     setError(null);
     setLoading(true);
     try {
-      const summary = await api.getDashboard();
+      const summary = await api.getDashboard(forceRefresh);
       setData(summary);
     } catch (err) {
       setError(
@@ -73,6 +75,8 @@ export function DashboardPage() {
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  useSyncHandler(() => loadDashboard(true));
 
   const totalTasks = data?.total_tasks ?? 0;
   const overallCompletion =
@@ -119,11 +123,11 @@ export function DashboardPage() {
           )}
           <button
             type="button"
-            onClick={() => void loadDashboard()}
-            disabled={loading}
+            onClick={() => void triggerSync()}
+            disabled={loading || syncing}
             className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
           >
-            <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3 w-3 ${loading || syncing ? "animate-spin" : ""}`} />
             SYNC
           </button>
         </div>

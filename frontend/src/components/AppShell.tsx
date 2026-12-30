@@ -7,14 +7,15 @@ import {
   LogOut,
   Menu,
   Moon,
+  RefreshCw,
   ScrollText,
   Sun,
   User,
   Users,
   X,
 } from "lucide-react";
-import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useSync } from "../lib/sync";
 import { useTheme } from "../lib/theme";
 import { Avatar, RoleBadge } from "./StatusBadge";
 
@@ -47,11 +48,11 @@ export function AppShell({
   dense?: boolean;
 }) {
   const { user, loading, logout } = useAuth();
+  const { unreadCount, syncing, lastSyncedAt, triggerSync } = useSync();
   const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -60,25 +61,6 @@ export function AppShell({
       navigate("/change-password", { replace: true });
     }
   }, [loading, user, navigate]);
-
-  useEffect(() => {
-    if (!user || user.must_change_password) return;
-    let active = true;
-    const poll = async () => {
-      try {
-        const res = await api.getUnreadCount();
-        if (active) setUnreadCount(res.unread_count);
-      } catch {
-        // Non-blocking badge poll
-      }
-    };
-    void poll();
-    const timer = window.setInterval(() => void poll(), 30000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [user, location.pathname]);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -219,6 +201,21 @@ export function AppShell({
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {user.role === "admin" ? "admin console" : "member view"}
             </span>
+            <button
+              type="button"
+              onClick={() => void triggerSync()}
+              disabled={syncing}
+              aria-label="Sync workspace data and notifications"
+              title={
+                lastSyncedAt
+                  ? `Sync latest updates (last synced ${lastSyncedAt.toLocaleTimeString()})`
+                  : "Sync latest updates & notifications"
+              }
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 font-mono text-[10px] font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+            >
+              <RefreshCw className={`h-3 w-3 ${syncing ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">{syncing ? "SYNCING" : "SYNC"}</span>
+            </button>
             <Link
               to="/notifications"
               aria-label="Notifications"

@@ -14,6 +14,7 @@ import { Modal } from "../components/Modal";
 import { Avatar, RoleBadge } from "../components/StatusBadge";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useSyncHandler } from "../lib/sync";
 import type { EmployeeOnboardResponse, EmployeePublic, UserRole } from "../lib/types";
 
 const inputCls =
@@ -65,6 +66,8 @@ export function TeamPage() {
   useEffect(() => {
     void loadTeam();
   }, [loadTeam]);
+
+  useSyncHandler(loadTeam);
 
   const handleOnboard = async (e: FormEvent) => {
     e.preventDefault();

@@ -193,12 +193,18 @@ export const api = {
     );
   },
 
-  listProjects(limit = 50, offset = 0, archived = false): Promise<ProjectListResponse> {
+  listProjects(
+    limit = 50,
+    offset = 0,
+    archived = false,
+    refresh = false
+  ): Promise<ProjectListResponse> {
     const params = new URLSearchParams({
       limit: String(limit),
       offset: String(offset),
       archived: String(archived),
     });
+    if (refresh) params.set("refresh", "true");
     return request<ProjectListResponse>(`/api/projects?${params.toString()}`);
   },
 
@@ -237,8 +243,9 @@ export const api = {
     );
   },
 
-  getProject(id: string): Promise<Project> {
-    return request<Project>(`/api/projects/${encodeURIComponent(id)}`);
+  getProject(id: string, refresh = false): Promise<Project> {
+    const qs = refresh ? "?refresh=true" : "";
+    return request<Project>(`/api/projects/${encodeURIComponent(id)}${qs}`);
   },
 
   createProject(payload: {
@@ -340,8 +347,9 @@ export const api = {
     });
   },
 
-  getDashboard(): Promise<DashboardSummary> {
-    return request<DashboardSummary>("/api/dashboard");
+  getDashboard(refresh = false): Promise<DashboardSummary> {
+    const qs = refresh ? "?refresh=true" : "";
+    return request<DashboardSummary>(`/api/dashboard${qs}`);
   },
 
   listNotifications(

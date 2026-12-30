@@ -14,6 +14,7 @@ import { ProgressBar } from "../components/ProgressBar";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatShortDate } from "../lib/format";
+import { useSyncHandler } from "../lib/sync";
 import type { Project } from "../lib/types";
 
 export function ProjectsPage() {
@@ -40,11 +41,11 @@ export function ProjectsPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const loadProjects = useCallback(async () => {
+  const loadProjects = useCallback(async (forceRefresh = false) => {
     setError(null);
     setLoading(true);
     try {
-      const resp = await api.listProjects(100, 0, showArchived);
+      const resp = await api.listProjects(100, 0, showArchived, forceRefresh);
       setProjects(resp.items);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load projects.");
@@ -56,6 +57,8 @@ export function ProjectsPage() {
   useEffect(() => {
     void loadProjects();
   }, [loadProjects]);
+
+  useSyncHandler(() => loadProjects(true));
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();

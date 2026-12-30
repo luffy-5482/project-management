@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, RefreshCw, Search
 import { AppShell } from "../components/AppShell";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useSync, useSyncHandler } from "../lib/sync";
 import { actionLabel, formatRelativeTime, formatShortDate } from "../lib/format";
 import type { ActivityLogItem, Project } from "../lib/types";
 
@@ -73,6 +74,7 @@ function summarizeDetails(details: Record<string, unknown>): string {
 
 export function LogsPage() {
   const { isAdmin } = useAuth();
+  const { syncing, triggerSync } = useSync();
   const [items, setItems] = useState<ActivityLogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -160,6 +162,8 @@ export function LogsPage() {
     void loadLogs();
   }, [loadLogs]);
 
+  useSyncHandler(loadLogs);
+
   const pageStart = total === 0 ? 0 : offset + 1;
   const pageEnd = Math.min(offset + PAGE_SIZE, total);
 
@@ -201,11 +205,11 @@ export function LogsPage() {
           )}
           <button
             type="button"
-            onClick={() => void loadLogs()}
-            disabled={loading}
+            onClick={() => void triggerSync()}
+            disabled={loading || syncing}
             className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-400 dark:hover:text-zinc-100"
           >
-            <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3 w-3 ${loading || syncing ? "animate-spin" : ""}`} />
             SYNC
           </button>
         </div>

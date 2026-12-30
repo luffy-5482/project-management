@@ -26,6 +26,7 @@ import { ProgressBar } from "../components/ProgressBar";
 import { Avatar, PriorityBadge, RoleBadge, StatusBadge } from "../components/StatusBadge";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useSyncHandler } from "../lib/sync";
 import {
   PRIORITY_OPTIONS,
   STATUS_OPTIONS,
@@ -104,11 +105,11 @@ export function ProjectDetailPage() {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  const loadMeta = useCallback(async () => {
+  const loadMeta = useCallback(async (forceRefresh = false) => {
     if (!projectId) return;
     try {
       const [proj, usersResp, mems, boardTasks] = await Promise.all([
-        api.getProject(projectId),
+        api.getProject(projectId, forceRefresh),
         api.listUsers(true),
         api.listProjectMembers(projectId),
         api.listTasks(projectId, { sort_by: "position", sort_dir: "asc" }),
@@ -151,9 +152,14 @@ export function ProjectDetailPage() {
     void loadTasks();
   }, [loadTasks]);
 
-  const refreshAll = async () => {
-    await Promise.all([loadMeta(), loadTasks()]);
-  };
+  const refreshAll = useCallback(
+    async (forceRefresh = false) => {
+      await Promise.all([loadMeta(forceRefresh), loadTasks()]);
+    },
+    [loadMeta, loadTasks]
+  );
+
+  useSyncHandler(() => refreshAll(true));
 
   const isArchived = Boolean(project?.is_archived);
   const canEditTask = (task: Task) =>

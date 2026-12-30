@@ -7,6 +7,7 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import invalidate
 from app.core.config import get_settings
 from app.models.attachment import Attachment
 from app.models.base import UserRole
@@ -197,6 +198,7 @@ async def _save_attachment(
         file_path.unlink(missing_ok=True)
         raise
 
+    await invalidate("dashboard:summary")
     await db.refresh(attachment)
     return _to_response(attachment, actor.name)
 
@@ -307,4 +309,5 @@ async def delete_attachment(
     )
     await db.delete(attachment)
     await db.commit()
+    await invalidate("dashboard:summary")
     file_path.unlink(missing_ok=True)

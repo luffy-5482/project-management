@@ -24,21 +24,30 @@ async def list_projects(
     archived: bool = Query(False),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
+    refresh: bool = Query(False),
     current_user: Employee = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ProjectListResponse:
     return await project_service.list_projects(
-        db, current_user, archived=archived, limit=limit, offset=offset
+        db,
+        current_user,
+        archived=archived,
+        limit=limit,
+        offset=offset,
+        bypass_cache=refresh,
     )
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)
 async def get_project(
     project_id: uuid.UUID,
+    refresh: bool = Query(False),
     current_user: Employee = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ProjectResponse:
-    return await project_service.get_project(db, current_user, project_id)
+    return await project_service.get_project(
+        db, current_user, project_id, bypass_cache=refresh
+    )
 
 
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)

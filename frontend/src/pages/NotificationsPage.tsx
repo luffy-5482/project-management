@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Check, CheckCheck, EyeOff } from "lucide-react";
+import { Bell, Check, CheckCheck, EyeOff, RefreshCw } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { ApiError, api } from "../lib/api";
 import { formatRelativeTime } from "../lib/format";
+import { useSync, useSyncHandler } from "../lib/sync";
 import type { NotificationItem } from "../lib/types";
 
 type FilterTab = "all" | "unread" | "read";
 
 export function NotificationsPage() {
+  const { unreadCount, setUnreadCount, syncing, triggerSync } = useSync();
   const [items, setItems] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [tab, setTab] = useState<FilterTab>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,11 +30,13 @@ export function NotificationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [tab]);
+  }, [tab, setUnreadCount]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useSyncHandler(load);
 
   const handleMarkRead = async (id: string) => {
     try {
@@ -107,6 +110,15 @@ export function NotificationsPage() {
               Mark all read
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => void triggerSync()}
+            disabled={loading || syncing}
+            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-[11px] font-medium text-zinc-600 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-400 dark:hover:text-zinc-100"
+          >
+            <RefreshCw className={`h-3 w-3 ${loading || syncing ? "animate-spin" : ""}`} />
+            SYNC
+          </button>
         </div>
       </div>
 
@@ -165,7 +177,10 @@ export function NotificationsPage() {
                     <Link
                       to={`/projects/${n.project_id}`}
                       onClick={() => {
-                        if (!n.is_read) void api.markNotificationRead(n.id);
+                        if (!n.is_read) {
+                          setUnreadCount(Math.max(0, unreadCount - 1));
+                          void api.markNotificationRead(n.id).catch(() => void load());
+                        }
                       }}
                       className="text-emerald-600 hover:underline dark:text-emerald-400"
                     >

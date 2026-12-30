@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MessageSquare, Plus, RotateCcw, Search, Send, Trash2 } from "lucide-react";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useSyncHandler } from "../lib/sync";
 import {
   ISSUE_SEVERITY_OPTIONS,
   ISSUE_STATUS_OPTIONS,
@@ -103,6 +104,8 @@ export function IssuesPanel({
   useEffect(() => {
     void loadIssues();
   }, [loadIssues]);
+
+  useSyncHandler(loadIssues);
 
   const openIssueDetail = async (issue: Issue) => {
     setActive(issue);

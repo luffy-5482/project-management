@@ -502,3 +502,41 @@ async def test_logs_cleanup_admin_only_and_respects_retention(
     assert any(row["project_id"] == p_new["id"] for row in logs)
     assert any(row["action"] == "logs.cleaned_up" for row in logs)
 
+
+async def test_sync_refresh_bypasses_cache_and_updates_unread_count(
+    client: AsyncClient, admin_user, member_user
+):
+    _, _, admin_h = admin_user
+    bob, _, bob_h = member_user
+
+    # Populate dashboard cache
+    dash1 = (await client.get("/api/dashboard", headers=admin_h)).json()
+    assert dash1["total_projects"] == 0
+
+    proj = (
+        await client.post("/api/projects", headers=admin_h, json={"name": "Sync Proj"})
+    ).json()
+    await client.post(
+        f"/api/projects/{proj['id']}/tasks",
+        headers=admin_h,
+        json={"title": "Notify Bob", "assignee_id": str(bob.id)},
+    )
+
+    # Explicit refresh=true returns fresh counts from DB
+    dash2 = (await client.get("/api/dashboard?refresh=true", headers=admin_h)).json()
+    assert dash2["total_projects"] == 1
+    assert dash2["total_tasks"] == 1
+
+    # Bob's unread count reflects the assignment immediately
+    unread = (await client.get("/api/notifications/unread-count", headers=bob_h)).json()
+    assert unread["unread_count"] >= 1
+
+    # Projects list/detail refresh=true return fresh data
+    plist = (await client.get("/api/projects?refresh=true", headers=admin_h)).json()
+    assert plist["total"] == 1
+    pdetail = (
+        await client.get(f"/api/projects/{proj['id']}?refresh=true", headers=admin_h)
+    ).json()
+    assert pdetail["total_tasks"] == 1
+
+

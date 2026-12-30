@@ -32,13 +32,16 @@ def _completion_pct(completed: int, total: int) -> float:
 async def get_dashboard_summary(
     db: AsyncSession,
     user: Employee,
+    *,
+    bypass_cache: bool = False,
 ) -> DashboardSummaryResponse:
     # Admin keeps field "_" so one global dashboard cache key serves admins;
     # members get strictly scoped per-user cache fields under the same hash.
     cache_field = "_" if is_admin(user) else f"user:{user.id}"
-    cached = await cache_get(DASHBOARD_CACHE_KEY, field=cache_field)
-    if cached is not None:
-        return DashboardSummaryResponse.model_validate(cached)
+    if not bypass_cache:
+        cached = await cache_get(DASHBOARD_CACHE_KEY, field=cache_field)
+        if cached is not None:
+            return DashboardSummaryResponse.model_validate(cached)
 
     admin_view = is_admin(user)
     allowed_projects = None if admin_view else accessible_project_ids_subquery(user.id)

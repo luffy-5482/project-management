@@ -106,12 +106,14 @@ async def list_projects(
     archived: bool = False,
     limit: int = 50,
     offset: int = 0,
+    bypass_cache: bool = False,
 ) -> ProjectListResponse:
     scope = "admin" if is_admin(user) else f"user:{user.id}"
     field = f"{scope}:{int(archived)}:{limit}:{offset}"
-    cached = await cache_get(PROJECTS_LIST_KEY, field=field)
-    if cached is not None:
-        return ProjectListResponse.model_validate(cached)
+    if not bypass_cache:
+        cached = await cache_get(PROJECTS_LIST_KEY, field=field)
+        if cached is not None:
+            return ProjectListResponse.model_validate(cached)
 
     filters = [Project.is_archived.is_(archived)]
     if not is_admin(user):
@@ -142,14 +144,17 @@ async def get_project(
     db: AsyncSession,
     user: Employee,
     project_id: uuid.UUID,
+    *,
+    bypass_cache: bool = False,
 ) -> ProjectResponse:
     # Enforce RBAC view isolation BEFORE checking Redis cache.
     await ensure_project_access(db, user, project_id)
 
     key = _project_key(project_id)
-    cached = await cache_get(key)
-    if cached is not None:
-        return ProjectResponse.model_validate(cached)
+    if not bypass_cache:
+        cached = await cache_get(key)
+        if cached is not None:
+            return ProjectResponse.model_validate(cached)
 
     row = (
         await db.execute(_project_aggregate_stmt().where(Project.id == project_id))

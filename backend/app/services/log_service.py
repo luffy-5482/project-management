@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import String, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import invalidate
 from app.models.activity_log import ActivityLog
 from app.models.employee import Employee
 from app.models.issue import Issue
@@ -156,6 +157,7 @@ async def cleanup_old_logs(
         details={"older_than_days": older_than_days, "deleted_count": deleted_count},
     )
     await db.commit()
+    await invalidate("dashboard:summary")
     return LogCleanupResponse(
         deleted_count=deleted_count,
         older_than_days=older_than_days,
