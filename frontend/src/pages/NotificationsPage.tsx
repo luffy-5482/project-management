@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Check, CheckCheck } from "lucide-react";
+import { Bell, Check, CheckCheck, EyeOff } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { ApiError, api } from "../lib/api";
 import { formatRelativeTime } from "../lib/format";
 import type { NotificationItem } from "../lib/types";
 
+type FilterTab = "all" | "unread" | "read";
+
 export function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [tab, setTab] = useState<FilterTab>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -17,7 +19,7 @@ export function NotificationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const resp = await api.listNotifications(unreadOnly);
+      const resp = await api.listNotifications(tab);
       setItems(resp.items);
       setUnreadCount(resp.unread_count);
     } catch (err) {
@@ -27,7 +29,7 @@ export function NotificationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [unreadOnly]);
+  }, [tab]);
 
   useEffect(() => {
     void load();
@@ -36,6 +38,15 @@ export function NotificationsPage() {
   const handleMarkRead = async (id: string) => {
     try {
       await api.markNotificationRead(id);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Action failed.");
+    }
+  };
+
+  const handleMarkUnread = async (id: string) => {
+    try {
+      await api.markNotificationUnread(id);
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Action failed.");
@@ -59,34 +70,32 @@ export function NotificationsPage() {
             Notifications
           </h1>
           <p className="mt-1 font-mono text-xs text-zinc-500">
-            {unreadCount} unread
+            {unreadCount} unread · read state tracked per item
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-md border border-zinc-200 bg-white p-0.5 text-xs dark:border-zinc-800 dark:bg-[#111114]">
-            <button
-              type="button"
-              onClick={() => setUnreadOnly(false)}
-              className={`rounded px-2.5 py-1 font-medium ${
-                !unreadOnly
-                  ? "bg-zinc-900 text-white dark:bg-zinc-800"
-                  : "text-zinc-600 dark:text-zinc-400"
-              }`}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              onClick={() => setUnreadOnly(true)}
-              className={`rounded px-2.5 py-1 font-medium ${
-                unreadOnly
-                  ? "bg-zinc-900 text-white dark:bg-zinc-800"
-                  : "text-zinc-600 dark:text-zinc-400"
-              }`}
-            >
-              Unread
-            </button>
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "unread", label: "Unread" },
+                { id: "read", label: "Read" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTab(opt.id)}
+                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                  tab === opt.id
+                    ? "bg-zinc-900 text-white dark:bg-zinc-800"
+                    : "text-zinc-600 dark:text-zinc-400"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
           {unreadCount > 0 && (
             <button
@@ -115,7 +124,11 @@ export function NotificationsPage() {
         <div className="py-16 text-center">
           <Bell className="mx-auto h-8 w-8 text-zinc-300 dark:text-zinc-700" />
           <p className="mt-3 text-sm font-medium text-zinc-800 dark:text-zinc-200">
-            {unreadOnly ? "No unread notifications" : "All caught up"}
+            {tab === "unread"
+              ? "No unread notifications"
+              : tab === "read"
+                ? "No read notifications yet"
+                : "All caught up"}
           </p>
         </div>
       ) : (
@@ -125,7 +138,7 @@ export function NotificationsPage() {
               key={n.id}
               className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 text-xs transition-colors ${
                 n.is_read
-                  ? "opacity-70"
+                  ? "opacity-75"
                   : "bg-emerald-50/40 dark:bg-emerald-500/5"
               }`}
             >
@@ -141,11 +154,19 @@ export function NotificationsPage() {
                 <p className="mt-1 text-zinc-600 dark:text-zinc-400">
                   {n.message}
                 </p>
-                <div className="mt-2 flex items-center gap-3 font-mono text-[10px] text-zinc-400">
+                <div className="mt-2 flex flex-wrap items-center gap-3 font-mono text-[10px] text-zinc-400">
                   <span>{formatRelativeTime(n.created_at)}</span>
+                  {n.is_read && n.read_at && (
+                    <span className="text-emerald-600/80 dark:text-emerald-400/80">
+                      read {formatRelativeTime(n.read_at)}
+                    </span>
+                  )}
                   {n.project_id && (
                     <Link
                       to={`/projects/${n.project_id}`}
+                      onClick={() => {
+                        if (!n.is_read) void api.markNotificationRead(n.id);
+                      }}
                       className="text-emerald-600 hover:underline dark:text-emerald-400"
                     >
                       open project →
@@ -154,14 +175,23 @@ export function NotificationsPage() {
                 </div>
               </div>
 
-              {!n.is_read && (
+              {n.is_read ? (
+                <button
+                  type="button"
+                  onClick={() => void handleMarkUnread(n.id)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400"
+                >
+                  <EyeOff className="h-3 w-3" />
+                  Mark unread
+                </button>
+              ) : (
                 <button
                   type="button"
                   onClick={() => void handleMarkRead(n.id)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-300/70 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
                 >
                   <Check className="h-3 w-3" />
-                  Read
+                  Mark read
                 </button>
               )}
             </div>

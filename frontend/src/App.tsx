@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./lib/auth";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
+import { LogsPage } from "./pages/LogsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ProjectDetailPage } from "./pages/ProjectDetailPage";
@@ -32,6 +33,7 @@ export default function App() {
       <Route path="/team" element={<TeamPage />} />
       <Route path="/team/:id" element={<TeamMemberProfilePage />} />
       <Route path="/notifications" element={<NotificationsPage />} />
+      <Route path="/logs" element={<LogsPage />} />
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

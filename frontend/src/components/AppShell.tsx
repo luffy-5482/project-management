@@ -7,6 +7,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  ScrollText,
   Sun,
   User,
   Users,
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/team", label: "Team", icon: Users },
   { to: "/notifications", label: "Notifications", icon: Bell },
+  { to: "/logs", label: "Logs", icon: ScrollText },
   { to: "/profile", label: "Profile", icon: User },
 ];
 
@@ -32,6 +34,7 @@ function routeTitle(pathname: string): string {
   if (pathname.startsWith("/team/")) return "Team / Profile";
   if (pathname.startsWith("/team")) return "Team";
   if (pathname.startsWith("/notifications")) return "Inbox / Notifications";
+  if (pathname.startsWith("/logs")) return "Audit / Logs";
   if (pathname.startsWith("/profile")) return "Account / Profile";
   return "Workspace";
 }

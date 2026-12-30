@@ -1,4 +1,5 @@
 import type {
+  ActivityLogListResponse,
   Attachment,
   AttachmentListResponse,
   DashboardSummary,
@@ -343,9 +344,11 @@ export const api = {
     return request<DashboardSummary>("/api/dashboard");
   },
 
-  listNotifications(unreadOnly = false): Promise<NotificationListResponse> {
+  listNotifications(
+    status: "all" | "unread" | "read" = "all"
+  ): Promise<NotificationListResponse> {
     const params = new URLSearchParams({
-      unread_only: String(unreadOnly),
+      status,
       limit: "100",
     });
     return request<NotificationListResponse>(`/api/notifications?${params.toString()}`);
@@ -358,6 +361,13 @@ export const api = {
   markNotificationRead(id: string): Promise<NotificationItem> {
     return request<NotificationItem>(
       `/api/notifications/${encodeURIComponent(id)}/read`,
+      { method: "PATCH" }
+    );
+  },
+
+  markNotificationUnread(id: string): Promise<NotificationItem> {
+    return request<NotificationItem>(
+      `/api/notifications/${encodeURIComponent(id)}/unread`,
       { method: "PATCH" }
     );
   },
@@ -504,5 +514,21 @@ export const api = {
     return request<IssueActivity[]>(
       `/api/issues/${encodeURIComponent(issueId)}/activity`
     );
+  },
+
+  listLogs(filters: {
+    project_id?: string;
+    action?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<ActivityLogListResponse> {
+    const params = new URLSearchParams();
+    if (filters.project_id) params.set("project_id", filters.project_id);
+    if (filters.action) params.set("action", filters.action);
+    if (filters.q && filters.q.trim()) params.set("q", filters.q.trim());
+    params.set("limit", String(filters.limit ?? 50));
+    params.set("offset", String(filters.offset ?? 0));
+    return request<ActivityLogListResponse>(`/api/logs?${params.toString()}`);
   },
 };

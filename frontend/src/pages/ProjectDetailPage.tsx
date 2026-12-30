@@ -293,6 +293,29 @@ export function ProjectDetailPage() {
     }
   };
 
+  const handleInlineStatusChange = async (task: Task, newStatus: TaskStatus) => {
+    if (task.status === newStatus) return;
+    const previousTasks = tasks;
+    const previousAll = allTasks;
+    setError(null);
+    setTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, status: newStatus } : t))
+    );
+    setAllTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, status: newStatus } : t))
+    );
+    try {
+      await api.updateTask(task.id, { status: newStatus });
+      await refreshAll();
+    } catch (err) {
+      setTasks(previousTasks);
+      setAllTasks(previousAll);
+      setError(
+        err instanceof ApiError ? err.message : "Failed to update task status."
+      );
+    }
+  };
+
   const handleMoveTask = async (
     taskId: string,
     targetStatus: TaskStatus,
@@ -613,8 +636,43 @@ export function ProjectDetailPage() {
                                 </p>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-3">
-                              <StatusBadge status={task.status} />
+                            <td
+                              className="whitespace-nowrap px-3 py-3"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {canEditTask(task) ? (
+                                <select
+                                  aria-label={`Status for ${task.title}`}
+                                  value={task.status}
+                                  onChange={(e) =>
+                                    void handleInlineStatusChange(
+                                      task,
+                                      e.target.value as TaskStatus
+                                    )
+                                  }
+                                  className={`cursor-pointer rounded border px-2 py-0.5 text-[11px] font-medium leading-4 transition-colors ${
+                                    task.status === "completed"
+                                      ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+                                      : task.status === "in_progress"
+                                        ? "border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-300"
+                                        : task.status === "in_review"
+                                          ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                                          : "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                                  }`}
+                                >
+                                  {STATUS_OPTIONS.map((opt) => (
+                                    <option
+                                      key={opt.value}
+                                      value={opt.value}
+                                      className="bg-white text-zinc-900 dark:bg-[#111114] dark:text-zinc-100"
+                                    >
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <StatusBadge status={task.status} />
+                              )}
                             </td>
                             <td className="whitespace-nowrap px-3 py-3">
                               <PriorityBadge priority={task.priority} />

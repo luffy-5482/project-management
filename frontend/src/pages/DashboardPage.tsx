@@ -361,15 +361,18 @@ export function DashboardPage() {
             </section>
           </div>
 
-          {/* Dense Audit Event Stream */}
+          {/* Dense Audit Event Stream / Recent Activities (both roles, server-scoped) */}
           <section className="overflow-hidden rounded border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]">
             <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-800 dark:bg-[#16161b]">
               <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                Audit Event Stream
+                Recent Activities
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-                latest {data.recent_activity.length}
-              </span>
+              <Link
+                to="/logs"
+                className="inline-flex items-center gap-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+              >
+                view all logs <ArrowUpRight className="h-3 w-3" />
+              </Link>
             </div>
             {data.recent_activity.length === 0 ? (
               <p className="px-3.5 py-8 text-center font-mono text-xs text-zinc-500">

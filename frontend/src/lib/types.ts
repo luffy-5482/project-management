@@ -265,3 +265,26 @@ export interface IssueActivity {
   details: Record<string, unknown>;
   created_at: string;
 }
+
+export interface ActivityLogItem {
+  id: number;
+  actor_id: string;
+  actor_name: string;
+  actor_email: string;
+  project_id: string | null;
+  project_name: string | null;
+  task_id: string | null;
+  task_title: string | null;
+  issue_id: string | null;
+  issue_title: string | null;
+  action: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ActivityLogListResponse {
+  items: ActivityLogItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}

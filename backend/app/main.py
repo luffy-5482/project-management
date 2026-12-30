@@ -19,6 +19,7 @@ from app.routers import (  # noqa: E402
     auth,
     dashboard,
     issues,
+    logs,
     notifications,
     projects,
     tasks,
@@ -64,6 +65,7 @@ app.include_router(dashboard.router)
 app.include_router(notifications.router)
 app.include_router(attachments.router)
 app.include_router(issues.router)
+app.include_router(logs.router)
 
 
 @app.get("/api/health", tags=["health"])

@@ -385,3 +385,72 @@ async def test_issues_lifecycle_comments_mentions_and_private_notifications(
     assert (
         await client.patch(f"/api/notifications/{uuid.uuid4()}/read", headers=bob_h)
     ).status_code == 404
+
+
+async def test_role_scoped_logs_and_notification_read_unread_tracking(
+    client: AsyncClient, admin_user, member_user, second_member_user
+):
+    _, _, admin_h = admin_user
+    bob, _, bob_h = member_user
+    charlie, _, charlie_h = second_member_user
+
+    proj_a = (
+        await client.post("/api/projects", headers=admin_h, json={"name": "Alpha Logs"})
+    ).json()
+    proj_b = (
+        await client.post("/api/projects", headers=admin_h, json={"name": "Hidden Beta Logs"})
+    ).json()
+
+    await client.post(
+        f"/api/projects/{proj_a['id']}/tasks",
+        headers=admin_h,
+        json={"title": "Bob task", "assignee_id": str(bob.id)},
+    )
+    await client.post(
+        f"/api/projects/{proj_b['id']}/tasks",
+        headers=admin_h,
+        json={"title": "Charlie secret task", "assignee_id": str(charlie.id)},
+    )
+
+    # Admin sees logs from both Alpha and Hidden Beta.
+    admin_logs = (await client.get("/api/logs", headers=admin_h)).json()
+    admin_projects = {row["project_id"] for row in admin_logs["items"] if row["project_id"]}
+    assert {proj_a["id"], proj_b["id"]} <= admin_projects
+
+    # Bob sees ONLY Alpha logs, NEVER Hidden Beta logs!
+    bob_logs = (await client.get("/api/logs", headers=bob_h)).json()
+    bob_projects = {row["project_id"] for row in bob_logs["items"] if row["project_id"]}
+    assert proj_b["id"] not in bob_projects
+    assert proj_a["id"] in bob_projects
+
+    # Filtering logs directly by an inaccessible project returns 403.
+    assert (
+        await client.get(f"/api/logs?project_id={proj_b['id']}", headers=bob_h)
+    ).status_code == 403
+
+    # Notification read/unread toggle and status filter.
+    unread_list = (
+        await client.get("/api/notifications?status=unread", headers=bob_h)
+    ).json()
+    assert unread_list["unread_count"] >= 1
+    nid = unread_list["items"][0]["id"]
+
+    marked_read = await client.patch(f"/api/notifications/{nid}/read", headers=bob_h)
+    assert marked_read.status_code == 200
+    assert marked_read.json()["is_read"] is True
+    assert marked_read.json()["read_at"] is not None
+
+    read_list = (
+        await client.get("/api/notifications?status=read", headers=bob_h)
+    ).json()
+    assert any(n["id"] == nid for n in read_list["items"])
+
+    # Charlie cannot mark Bob's notification unread (403).
+    assert (
+        await client.patch(f"/api/notifications/{nid}/unread", headers=charlie_h)
+    ).status_code == 403
+
+    marked_unread = await client.patch(f"/api/notifications/{nid}/unread", headers=bob_h)
+    assert marked_unread.status_code == 200
+    assert marked_unread.json()["is_read"] is False
+    assert marked_unread.json()["read_at"] is None
