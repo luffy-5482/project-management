@@ -56,11 +56,13 @@ export function AppShell({
   useEffect(() => {
     if (!loading && !user) {
       navigate("/login", { replace: true });
+    } else if (!loading && user && user.must_change_password) {
+      navigate("/change-password", { replace: true });
     }
   }, [loading, user, navigate]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || user.must_change_password) return;
     let active = true;
     const poll = async () => {
       try {

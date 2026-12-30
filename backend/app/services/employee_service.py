@@ -182,6 +182,7 @@ async def onboard_employee(
         bio=payload.bio,
         avatar_url=payload.avatar_url,
         is_active=True,
+        must_change_password=True,
     )
     db.add(employee)
     await db.flush()

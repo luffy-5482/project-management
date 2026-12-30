@@ -44,6 +44,7 @@ class EmployeePublic(BaseModel):
     bio: str | None = None
     avatar_url: str | None = None
     is_active: bool
+    must_change_password: bool = False
     created_at: datetime
     updated_at: datetime
 

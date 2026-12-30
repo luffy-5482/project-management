@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { AlertCircle, ArrowRight, Moon, Sun } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { AlertCircle, ArrowRight, CheckCircle2, Moon, Sun } from "lucide-react";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
@@ -9,6 +9,10 @@ export function LoginPage() {
   const { user, loading, login } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+  const passwordUpdated = Boolean(
+    (location.state as { passwordUpdated?: boolean } | null)?.passwordUpdated
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -16,7 +20,9 @@ export function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      navigate("/dashboard", { replace: true });
+      navigate(user.must_change_password ? "/change-password" : "/dashboard", {
+        replace: true,
+      });
     }
   }, [user, loading, navigate]);
 
@@ -25,8 +31,10 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      navigate("/dashboard", { replace: true });
+      const loggedIn = await login(email.trim(), password);
+      navigate(loggedIn.must_change_password ? "/change-password" : "/dashboard", {
+        replace: true,
+      });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -65,6 +73,12 @@ export function LoginPage() {
         </div>
 
         <div className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111114]">
+          {passwordUpdated && !error && (
+            <div className="mb-4 flex items-start gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>Password updated. Please sign in with your new password.</span>
+            </div>
+          )}
           {error && (
             <div
               role="alert"
