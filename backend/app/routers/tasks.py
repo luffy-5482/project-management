@@ -11,6 +11,7 @@ from app.schemas.task import (
     SortDir,
     TaskCreate,
     TaskListResponse,
+    TaskMoveRequest,
     TaskResponse,
     TaskSortBy,
     TaskUpdate,
@@ -58,11 +59,12 @@ async def list_project_tasks(
     sort_dir: SortDir = Query(SortDir.DESC),
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    _current_user: Employee = Depends(get_current_user),
+    current_user: Employee = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TaskListResponse:
     return await task_service.list_tasks(
         db,
+        current_user,
         project_id,
         status_filter=status_filter,
         assignee_id=assignee_id,
@@ -78,10 +80,10 @@ async def list_project_tasks(
 @router.get("/tasks/{task_id}", response_model=TaskResponse)
 async def get_task(
     task_id: uuid.UUID,
-    _current_user: Employee = Depends(get_current_user),
+    current_user: Employee = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TaskResponse:
-    return await task_service.get_task(db, task_id)
+    return await task_service.get_task(db, current_user, task_id)
 
 
 @router.post(
@@ -118,6 +120,16 @@ async def update_task(
     if notifications:
         _queue_task_notifications(background_tasks, notifications)
     return task
+
+
+@router.patch("/tasks/{task_id}/move", response_model=TaskResponse)
+async def move_task(
+    task_id: uuid.UUID,
+    payload: TaskMoveRequest,
+    current_user: Employee = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TaskResponse:
+    return await task_service.move_task(db, current_user, task_id, payload)
 
 
 @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)

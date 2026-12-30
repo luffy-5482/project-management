@@ -17,7 +17,7 @@ COPY alembic ./alembic
 COPY app ./app
 COPY tests ./tests
 
-RUN chown -R app:app /app
+RUN mkdir -p /app/uploads && chown -R app:app /app
 USER app
 
 EXPOSE 8000

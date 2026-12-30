@@ -23,6 +23,7 @@ from app.schemas.employee import (
     EmployeeStatusUpdate,
     EmployeeTaskSummary,
 )
+from app.services.access_service import accessible_project_ids_subquery, is_admin
 from app.services.activity_service import record_activity
 
 DASHBOARD_CACHE_KEY = "dashboard:summary"
@@ -55,7 +56,9 @@ async def list_employees(
 
 
 async def get_employee_detail(
-    db: AsyncSession, employee_id: uuid.UUID
+    db: AsyncSession,
+    viewer: Employee,
+    employee_id: uuid.UUID,
 ) -> EmployeeDetailResponse:
     emp_result = await db.execute(select(Employee).where(Employee.id == employee_id))
     employee = emp_result.scalar_one_or_none()
@@ -64,6 +67,11 @@ async def get_employee_detail(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Employee not found",
         )
+
+    # RBAC view isolation: members only see tasks inside shared projects.
+    task_filters = [Task.assignee_id == employee_id]
+    if not is_admin(viewer):
+        task_filters.append(Task.project_id.in_(accessible_project_ids_subquery(viewer.id)))
 
     summary_stmt = select(
         func.count(Task.id).label("total_assigned"),
@@ -79,7 +87,7 @@ async def get_employee_detail(
         func.coalesce(
             func.sum(case((Task.status == TaskStatus.COMPLETED, 1), else_=0)), 0
         ).label("completed"),
-    ).where(Task.assignee_id == employee_id)
+    ).where(*task_filters)
     summary_row = (await db.execute(summary_stmt)).one()
 
     tasks_stmt = (
@@ -93,7 +101,7 @@ async def get_employee_detail(
             Task.updated_at,
         )
         .join(Project, Project.id == Task.project_id)
-        .where(Task.assignee_id == employee_id)
+        .where(*task_filters)
         .order_by(Task.updated_at.desc(), Task.id)
         .limit(25)
     )

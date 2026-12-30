@@ -57,10 +57,10 @@ async def list_users(
 @users_router.get("/{employee_id}", response_model=EmployeeDetailResponse)
 async def get_user_profile(
     employee_id: uuid.UUID,
-    _current_user: Employee = Depends(get_current_user),
+    current_user: Employee = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> EmployeeDetailResponse:
-    return await employee_service.get_employee_detail(db, employee_id)
+    return await employee_service.get_employee_detail(db, current_user, employee_id)
 
 
 @admin_router.post(

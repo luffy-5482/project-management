@@ -17,6 +17,7 @@ from app.schemas.dashboard import (
     RecentActivityItem,
     StatusCounts,
 )
+from app.services.access_service import accessible_project_ids_subquery, is_admin
 
 DASHBOARD_CACHE_KEY = "dashboard:summary"
 ACTIVITY_DAYS = 14
@@ -28,13 +29,33 @@ def _completion_pct(completed: int, total: int) -> float:
     return round((completed / total) * 100.0, 1)
 
 
-async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
-    cached = await cache_get(DASHBOARD_CACHE_KEY)
+async def get_dashboard_summary(
+    db: AsyncSession,
+    user: Employee,
+) -> DashboardSummaryResponse:
+    # Admin keeps field "_" so one global dashboard cache key serves admins;
+    # members get strictly scoped per-user cache fields under the same hash.
+    cache_field = "_" if is_admin(user) else f"user:{user.id}"
+    cached = await cache_get(DASHBOARD_CACHE_KEY, field=cache_field)
     if cached is not None:
         return DashboardSummaryResponse.model_validate(cached)
 
-    # Scalar totals
-    total_projects = int((await db.execute(select(func.count(Project.id)))).scalar_one())
+    admin_view = is_admin(user)
+    allowed_projects = None if admin_view else accessible_project_ids_subquery(user.id)
+
+    proj_filter = []
+    task_filter = []
+    activity_filter = []
+    if allowed_projects is not None:
+        proj_filter.append(Project.id.in_(allowed_projects))
+        task_filter.append(Task.project_id.in_(allowed_projects))
+        activity_filter.append(ActivityLog.project_id.in_(allowed_projects))
+
+    total_projects = int(
+        (
+            await db.execute(select(func.count(Project.id)).where(*proj_filter))
+        ).scalar_one()
+    )
     total_employees = int(
         (
             await db.execute(
@@ -43,7 +64,6 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
         ).scalar_one()
     )
 
-    # Status breakdown + total tasks in one query
     status_row = (
         await db.execute(
             select(
@@ -60,11 +80,18 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
                 func.coalesce(
                     func.sum(case((Task.status == TaskStatus.COMPLETED, 1), else_=0)), 0
                 ).label("completed"),
-            )
+            ).where(*task_filter)
         )
     ).one()
 
-    # Employee distribution (single aggregate query, zero N+1)
+    # Employee distribution scoped to accessible tasks for members
+    if allowed_projects is not None:
+        task_join_cond = (Task.assignee_id == Employee.id) & (
+            Task.project_id.in_(allowed_projects)
+        )
+    else:
+        task_join_cond = Task.assignee_id == Employee.id
+
     emp_rows = (
         await db.execute(
             select(
@@ -79,14 +106,13 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
                     func.sum(case((Task.status == TaskStatus.COMPLETED, 1), else_=0)), 0
                 ).label("completed_tasks"),
             )
-            .outerjoin(Task, Task.assignee_id == Employee.id)
+            .outerjoin(Task, task_join_cond)
             .where(Employee.is_active.is_(True))
             .group_by(Employee.id)
             .order_by(func.count(Task.id).desc(), func.lower(Employee.name))
         )
     ).all()
 
-    # Project progress (single aggregate query, zero N+1)
     proj_rows = (
         await db.execute(
             select(
@@ -98,12 +124,12 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
                 ).label("completed_tasks"),
             )
             .outerjoin(Task, Task.project_id == Project.id)
+            .where(Project.is_archived.is_(False), *proj_filter)
             .group_by(Project.id)
             .order_by(Project.created_at.desc(), Project.id)
         )
     ).all()
 
-    # Daily activity chart over the last 14 UTC days via DATE_TRUNC('day', created_at)
     today_utc = datetime.now(timezone.utc).date()
     start_date = today_utc - timedelta(days=ACTIVITY_DAYS - 1)
     start_dt = datetime.combine(start_date, datetime.min.time(), tzinfo=timezone.utc)
@@ -112,7 +138,7 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
     chart_rows = (
         await db.execute(
             select(day_bucket, func.count(ActivityLog.id).label("count"))
-            .where(ActivityLog.created_at >= start_dt)
+            .where(ActivityLog.created_at >= start_dt, *activity_filter)
             .group_by(day_bucket)
             .order_by(day_bucket.asc())
         )
@@ -120,8 +146,7 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
 
     counts_by_day: dict[str, int] = {}
     for row in chart_rows:
-        day_str = row.day.date().isoformat()
-        counts_by_day[day_str] = int(row.count)
+        counts_by_day[row.day.date().isoformat()] = int(row.count)
 
     activity_chart = [
         ActivityChartPoint(
@@ -133,7 +158,6 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
         for offset in range(ACTIVITY_DAYS)
     ]
 
-    # Recent activity feed (single joined query, zero N+1)
     recent_rows = (
         await db.execute(
             select(
@@ -151,6 +175,7 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
             .join(Employee, Employee.id == ActivityLog.actor_id)
             .outerjoin(Project, Project.id == ActivityLog.project_id)
             .outerjoin(Task, Task.id == ActivityLog.task_id)
+            .where(*activity_filter)
             .order_by(ActivityLog.created_at.desc(), ActivityLog.id.desc())
             .limit(10)
         )
@@ -208,5 +233,5 @@ async def get_dashboard_summary(db: AsyncSession) -> DashboardSummaryResponse:
             for row in recent_rows
         ],
     )
-    await cache_set(DASHBOARD_CACHE_KEY, summary.model_dump(mode="json"))
+    await cache_set(DASHBOARD_CACHE_KEY, summary.model_dump(mode="json"), field=cache_field)
     return summary

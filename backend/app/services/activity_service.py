@@ -13,6 +13,7 @@ def record_activity(
     action: str,
     project_id: uuid.UUID | None = None,
     task_id: uuid.UUID | None = None,
+    issue_id: uuid.UUID | None = None,
     details: dict[str, Any] | None = None,
 ) -> ActivityLog:
     """Attach an audit log row to the current transaction. Caller commits."""
@@ -20,6 +21,7 @@ def record_activity(
         actor_id=actor_id,
         project_id=project_id,
         task_id=task_id,
+        issue_id=issue_id,
         action=action,
         details=details or {},
     )

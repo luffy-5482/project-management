@@ -1,24 +1,37 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.core.cache import cache_get, cache_set, invalidate
 from app.models.base import TaskStatus
 from app.models.employee import Employee
 from app.models.project import Project
+from app.models.project_member import ProjectMember
 from app.models.task import Task
+from app.schemas.notification import ProjectMemberResponse
 from app.schemas.project import (
     ProjectCreate,
     ProjectListResponse,
     ProjectResponse,
     ProjectUpdate,
 )
+from app.services.access_service import (
+    accessible_project_ids_subquery,
+    add_project_member_if_missing,
+    ensure_project_access,
+    is_admin,
+)
 from app.services.activity_service import record_activity
 
 PROJECTS_LIST_KEY = "projects:list"
 DASHBOARD_KEY = "dashboard:summary"
+
+_Creator = aliased(Employee, name="proj_creator")
+_Archiver = aliased(Employee, name="proj_archiver")
 
 
 def _project_key(project_id: uuid.UUID) -> str:
@@ -40,47 +53,77 @@ def _build_project_response(row) -> ProjectResponse:
         description=row.description,
         created_by=row.created_by,
         creator_name=row.creator_name,
+        is_archived=bool(row.is_archived),
+        archived_at=row.archived_at,
+        archived_by=row.archived_by,
+        archived_by_name=row.archived_by_name,
         total_tasks=total_tasks,
         completed_tasks=completed_tasks,
         completion_percentage=_completion_pct(completed_tasks, total_tasks),
+        member_count=int(row.member_count or 0),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
 
 
 def _project_aggregate_stmt():
+    member_count_sq = (
+        select(func.count(ProjectMember.employee_id))
+        .where(ProjectMember.project_id == Project.id)
+        .correlate(Project)
+        .scalar_subquery()
+    )
     return (
         select(
             Project.id,
             Project.name,
             Project.description,
             Project.created_by,
-            Employee.name.label("creator_name"),
+            _Creator.name.label("creator_name"),
+            Project.is_archived,
+            Project.archived_at,
+            Project.archived_by,
+            _Archiver.name.label("archived_by_name"),
             Project.created_at,
             Project.updated_at,
             func.count(Task.id).label("total_tasks"),
             func.coalesce(
                 func.sum(case((Task.status == TaskStatus.COMPLETED, 1), else_=0)), 0
             ).label("completed_tasks"),
+            member_count_sq.label("member_count"),
         )
-        .join(Employee, Employee.id == Project.created_by)
+        .join(_Creator, _Creator.id == Project.created_by)
+        .outerjoin(_Archiver, _Archiver.id == Project.archived_by)
         .outerjoin(Task, Task.project_id == Project.id)
-        .group_by(Project.id, Employee.name)
+        .group_by(Project.id, _Creator.name, _Archiver.name)
     )
 
 
 async def list_projects(
-    db: AsyncSession, *, limit: int = 50, offset: int = 0
+    db: AsyncSession,
+    user: Employee,
+    *,
+    archived: bool = False,
+    limit: int = 50,
+    offset: int = 0,
 ) -> ProjectListResponse:
-    field = f"{limit}:{offset}"
+    scope = "admin" if is_admin(user) else f"user:{user.id}"
+    field = f"{scope}:{int(archived)}:{limit}:{offset}"
     cached = await cache_get(PROJECTS_LIST_KEY, field=field)
     if cached is not None:
         return ProjectListResponse.model_validate(cached)
 
-    total = int((await db.execute(select(func.count(Project.id)))).scalar_one())
+    filters = [Project.is_archived.is_(archived)]
+    if not is_admin(user):
+        filters.append(Project.id.in_(accessible_project_ids_subquery(user.id)))
+
+    total = int(
+        (await db.execute(select(func.count(Project.id)).where(*filters))).scalar_one()
+    )
     rows = (
         await db.execute(
             _project_aggregate_stmt()
+            .where(*filters)
             .order_by(Project.created_at.desc(), Project.id)
             .limit(limit)
             .offset(offset)
@@ -95,7 +138,14 @@ async def list_projects(
     return response
 
 
-async def get_project(db: AsyncSession, project_id: uuid.UUID) -> ProjectResponse:
+async def get_project(
+    db: AsyncSession,
+    user: Employee,
+    project_id: uuid.UUID,
+) -> ProjectResponse:
+    # Enforce RBAC view isolation BEFORE checking Redis cache.
+    await ensure_project_access(db, user, project_id)
+
     key = _project_key(project_id)
     cached = await cache_get(key)
     if cached is not None:
@@ -124,9 +174,12 @@ async def create_project(
         name=payload.name,
         description=payload.description,
         created_by=actor.id,
+        is_archived=False,
     )
     db.add(project)
     await db.flush()
+
+    await add_project_member_if_missing(db, project.id, actor.id, actor.id)
 
     record_activity(
         db,
@@ -150,8 +203,9 @@ async def update_project(
     project_id: uuid.UUID,
     payload: ProjectUpdate,
 ) -> ProjectResponse:
-    result = await db.execute(select(Project).where(Project.id == project_id))
-    project = result.scalar_one_or_none()
+    project = (
+        await db.execute(select(Project).where(Project.id == project_id))
+    ).scalar_one_or_none()
     if project is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -183,13 +237,92 @@ async def update_project(
     return _build_project_response(row)
 
 
+async def archive_project(
+    db: AsyncSession,
+    actor: Employee,
+    project_id: uuid.UUID,
+) -> ProjectResponse:
+    project = (
+        await db.execute(select(Project).where(Project.id == project_id))
+    ).scalar_one_or_none()
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found",
+        )
+    if project.is_archived:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Project is already archived",
+        )
+
+    project.is_archived = True
+    project.archived_at = datetime.now(timezone.utc)
+    project.archived_by = actor.id
+
+    record_activity(
+        db,
+        actor_id=actor.id,
+        project_id=project.id,
+        action="project.archived",
+        details={"name": project.name},
+    )
+    await db.commit()
+    await invalidate(PROJECTS_LIST_KEY, _project_key(project.id), DASHBOARD_KEY)
+
+    row = (
+        await db.execute(_project_aggregate_stmt().where(Project.id == project.id))
+    ).one()
+    return _build_project_response(row)
+
+
+async def restore_project(
+    db: AsyncSession,
+    actor: Employee,
+    project_id: uuid.UUID,
+) -> ProjectResponse:
+    project = (
+        await db.execute(select(Project).where(Project.id == project_id))
+    ).scalar_one_or_none()
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found",
+        )
+    if not project.is_archived:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Project is not archived",
+        )
+
+    project.is_archived = False
+    project.archived_at = None
+    project.archived_by = None
+
+    record_activity(
+        db,
+        actor_id=actor.id,
+        project_id=project.id,
+        action="project.restored",
+        details={"name": project.name},
+    )
+    await db.commit()
+    await invalidate(PROJECTS_LIST_KEY, _project_key(project.id), DASHBOARD_KEY)
+
+    row = (
+        await db.execute(_project_aggregate_stmt().where(Project.id == project.id))
+    ).one()
+    return _build_project_response(row)
+
+
 async def delete_project(
     db: AsyncSession,
     actor: Employee,
     project_id: uuid.UUID,
 ) -> None:
-    result = await db.execute(select(Project).where(Project.id == project_id))
-    project = result.scalar_one_or_none()
+    project = (
+        await db.execute(select(Project).where(Project.id == project_id))
+    ).scalar_one_or_none()
     if project is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -205,5 +338,117 @@ async def delete_project(
         details={"project_id": str(project.id), "name": project.name},
     )
     await db.delete(project)
+    await db.commit()
+    await invalidate(PROJECTS_LIST_KEY, _project_key(project_id), DASHBOARD_KEY)
+
+
+async def list_project_members(
+    db: AsyncSession,
+    user: Employee,
+    project_id: uuid.UUID,
+) -> list[ProjectMemberResponse]:
+    await ensure_project_access(db, user, project_id)
+    rows = (
+        await db.execute(
+            select(ProjectMember, Employee)
+            .join(Employee, Employee.id == ProjectMember.employee_id)
+            .where(ProjectMember.project_id == project_id)
+            .order_by(func.lower(Employee.name), Employee.id)
+        )
+    ).all()
+    return [
+        ProjectMemberResponse(
+            project_id=pm.project_id,
+            employee_id=emp.id,
+            name=emp.name,
+            email=emp.email,
+            job_title=emp.job_title,
+            avatar_url=emp.avatar_url,
+            role=emp.role.value,
+            is_active=emp.is_active,
+            added_at=pm.added_at,
+        )
+        for pm, emp in rows
+    ]
+
+
+async def add_project_member(
+    db: AsyncSession,
+    actor: Employee,
+    project_id: uuid.UUID,
+    employee_id: uuid.UUID,
+) -> list[ProjectMemberResponse]:
+    project = (
+        await db.execute(select(Project).where(Project.id == project_id))
+    ).scalar_one_or_none()
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found",
+        )
+    employee = (
+        await db.execute(select(Employee).where(Employee.id == employee_id))
+    ).scalar_one_or_none()
+    if employee is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Employee not found",
+        )
+    if not employee.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot add a deactivated employee to a project",
+        )
+
+    await add_project_member_if_missing(db, project_id, employee_id, actor.id)
+    record_activity(
+        db,
+        actor_id=actor.id,
+        project_id=project_id,
+        action="project.member_added",
+        details={"employee_id": str(employee_id), "email": employee.email},
+    )
+    await db.commit()
+    await invalidate(PROJECTS_LIST_KEY, _project_key(project_id), DASHBOARD_KEY)
+    return await list_project_members(db, actor, project_id)
+
+
+async def remove_project_member(
+    db: AsyncSession,
+    actor: Employee,
+    project_id: uuid.UUID,
+    employee_id: uuid.UUID,
+) -> None:
+    project = (
+        await db.execute(select(Project).where(Project.id == project_id))
+    ).scalar_one_or_none()
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found",
+        )
+
+    membership = (
+        await db.execute(
+            select(ProjectMember).where(
+                ProjectMember.project_id == project_id,
+                ProjectMember.employee_id == employee_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if membership is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project member not found",
+        )
+
+    await db.delete(membership)
+    record_activity(
+        db,
+        actor_id=actor.id,
+        project_id=project_id,
+        action="project.member_removed",
+        details={"employee_id": str(employee_id)},
+    )
     await db.commit()
     await invalidate(PROJECTS_LIST_KEY, _project_key(project_id), DASHBOARD_KEY)

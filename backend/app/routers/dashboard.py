@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
 @router.get("", response_model=DashboardSummaryResponse)
 async def get_dashboard(
-    _current_user: Employee = Depends(get_current_user),
+    current_user: Employee = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> DashboardSummaryResponse:
-    return await dashboard_service.get_dashboard_summary(db)
+    return await dashboard_service.get_dashboard_summary(db, current_user)

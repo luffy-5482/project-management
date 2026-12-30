@@ -42,9 +42,14 @@ class ProjectResponse(BaseModel):
     description: str | None = None
     created_by: uuid.UUID
     creator_name: str
+    is_archived: bool = False
+    archived_at: datetime | None = None
+    archived_by: uuid.UUID | None = None
+    archived_by_name: str | None = None
     total_tasks: int = 0
     completed_tasks: int = 0
     completion_percentage: float = 0.0
+    member_count: int = 0
     created_at: datetime
     updated_at: datetime
 
