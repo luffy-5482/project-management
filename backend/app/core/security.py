@@ -62,7 +62,7 @@ def create_access_token(subject: uuid.UUID | str, role: str) -> tuple[str, int]:
     }
     token = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     return token, int(expires_delta.total_seconds())
-
+ 
 
 def decode_access_token(token: str) -> dict[str, Any]:
     settings = get_settings()

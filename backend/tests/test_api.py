@@ -245,13 +245,55 @@ async def test_onboarding_profile_and_email_background_task(
     )
     assert dup.status_code == 409
 
-    # New employee can log in with the temporary password and edit own profile.
+    # New employee can log in with the temporary password, must change it first.
     login_resp = await client.post(
         "/api/auth/login",
         json={"email": "dana@example.com", "password": body["temporary_password"]},
     )
     assert login_resp.status_code == 200
-    dana_headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
+    assert login_resp.json()["user"]["must_change_password"] is True
+    temp_headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
+
+    # Blocked from workspace endpoints until password is changed (403).
+    assert (await client.get("/api/users/me", headers=temp_headers)).status_code == 200
+    assert (await client.get("/api/projects", headers=temp_headers)).status_code == 403
+    assert (
+        await client.patch(
+            "/api/users/me",
+            headers=temp_headers,
+            json={"bio": "Blocked before reset"},
+        )
+    ).status_code == 403
+
+    # Cannot reuse temporary password as the new password (400).
+    same_pw = await client.post(
+        "/api/auth/change-password",
+        headers=temp_headers,
+        json={
+            "current_password": body["temporary_password"],
+            "new_password": body["temporary_password"],
+        },
+    )
+    assert same_pw.status_code == 400
+
+    # Set a permanent password, then re-login with the new password.
+    changed = await client.post(
+        "/api/auth/change-password",
+        headers=temp_headers,
+        json={
+            "current_password": body["temporary_password"],
+            "new_password": "DanaNewPermanent!99",
+        },
+    )
+    assert changed.status_code == 204
+
+    relogin = await client.post(
+        "/api/auth/login",
+        json={"email": "dana@example.com", "password": "DanaNewPermanent!99"},
+    )
+    assert relogin.status_code == 200
+    assert relogin.json()["user"]["must_change_password"] is False
+    dana_headers = {"Authorization": f"Bearer {relogin.json()['access_token']}"}
 
     update_me = await client.patch(
         "/api/users/me",

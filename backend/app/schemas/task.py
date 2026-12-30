@@ -11,6 +11,7 @@ from app.schemas.employee import EmployeeSummary
 class TaskSortBy(str, enum.Enum):
     CREATED_AT = "created_at"
     PRIORITY = "priority"
+    POSITION = "position"
 
 
 class SortDir(str, enum.Enum):
@@ -56,6 +57,13 @@ class TaskUpdate(BaseModel):
         return stripped
 
 
+class TaskMoveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: TaskStatus
+    position: int = Field(..., ge=0)
+
+
 class TaskResponse(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
@@ -68,6 +76,7 @@ class TaskResponse(BaseModel):
     description: str | None = None
     status: TaskStatus
     priority: TaskPriority
+    position: int = 0
     created_at: datetime
     updated_at: datetime
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   Check,
@@ -14,10 +14,17 @@ import { Modal } from "../components/Modal";
 import { Avatar, RoleBadge } from "../components/StatusBadge";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useSyncHandler } from "../lib/sync";
 import type { EmployeeOnboardResponse, EmployeePublic, UserRole } from "../lib/types";
+
+const inputCls =
+  "w-full rounded-md border border-zinc-300 bg-zinc-50/60 px-3 py-2 text-sm text-zinc-950 dark:border-zinc-700 dark:bg-[#09090b] dark:text-zinc-100";
+const labelCls =
+  "mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400";
 
 export function TeamPage() {
   const { user: currentUser, isAdmin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [employees, setEmployees] = useState<EmployeePublic[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +32,14 @@ export function TeamPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [onboardOpen, setOnboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (isAdmin && searchParams.get("new") === "1") {
+      setOnboardOpen(true);
+      searchParams.delete("new");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [isAdmin, searchParams, setSearchParams]);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<UserRole>("member");
@@ -51,6 +66,8 @@ export function TeamPage() {
   useEffect(() => {
     void loadTeam();
   }, [loadTeam]);
+
+  useSyncHandler(loadTeam);
 
   const handleOnboard = async (e: FormEvent) => {
     e.preventDefault();
@@ -115,138 +132,152 @@ export function TeamPage() {
 
   return (
     <AppShell>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 pb-5 dark:border-zinc-800">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             Team
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Organization directory, member roles, and task workload profiles.
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+            {employees.filter((e) => e.is_active).length} active · {employees.length} total seats
           </p>
         </div>
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => {
-              setFormError(null);
-              setOnboardResult(null);
-              setOnboardOpen(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-          >
-            <UserPlus className="h-4 w-4" />
-            Onboard employee
-          </button>
-        )}
-      </div>
 
-      <div className="mb-6 max-w-sm">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, email, or title..."
-            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400"
-          />
+        <div className="flex items-center gap-2.5">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter team..."
+              className="w-48 rounded-md border border-zinc-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-100 dark:placeholder:text-zinc-600"
+            />
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setOnboardResult(null);
+                setOnboardOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Onboard
+            </button>
+          )}
         </div>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="mb-6 flex items-center gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="mb-5 flex items-center gap-2 rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">
-            Loading team directory...
+          <div className="py-12 text-center font-mono text-xs text-zinc-500">
+            loading directory...
           </div>
         ) : visibleEmployees.length === 0 ? (
-          <div className="p-12 text-center text-sm text-slate-500">
+          <div className="py-12 text-center text-xs text-zinc-500">
             No employees match your search.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-zinc-200 bg-zinc-50 font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-[#16161b]">
                 <tr>
-                  <th className="px-5 py-3">Employee</th>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Status</th>
-                  {isAdmin && <th className="px-5 py-3 text-right">Actions</th>}
+                  <th className="px-4 py-2.5 font-medium">Employee</th>
+                  <th className="px-3 py-2.5 font-medium">Title</th>
+                  <th className="px-3 py-2.5 font-medium">Role</th>
+                  <th className="px-3 py-2.5 font-medium">Status</th>
+                  {isAdmin && (
+                    <th className="px-4 py-2.5 text-right font-medium">Action</th>
+                  )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                 {visibleEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50">
-                    <td className="px-5 py-3.5">
+                  <tr
+                    key={emp.id}
+                    className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                  >
+                    <td className="px-4 py-3">
                       <Link
                         to={`/team/${emp.id}`}
                         className="flex items-center gap-3"
                       >
-                        <Avatar name={emp.name} url={emp.avatar_url} size="md" />
+                        <Avatar name={emp.name} url={emp.avatar_url} size="sm" />
                         <div className="min-w-0">
-                          <p className="font-medium text-slate-900 hover:text-indigo-700">
+                          <p className="text-[13px] font-medium text-zinc-950 hover:text-emerald-600 dark:text-zinc-100 dark:hover:text-emerald-400">
                             {emp.name}
                           </p>
-                          <p className="truncate text-xs text-slate-500">
+                          <p className="truncate font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
                             {emp.email}
                           </p>
                         </div>
                       </Link>
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600">
+                    <td className="px-3 py-3 text-zinc-600 dark:text-zinc-400">
                       {emp.job_title || "—"}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-3 py-3">
                       <RoleBadge role={emp.role} />
                     </td>
-                    <td className="px-4 py-3.5">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                          emp.is_active
-                            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                            : "bg-rose-50 text-rose-700 ring-rose-200"
-                        }`}
-                      >
-                        {emp.is_active ? "Active" : "Deactivated"}
+                    <td className="px-3 py-3">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            emp.is_active ? "bg-emerald-500" : "bg-rose-500"
+                          }`}
+                        />
+                        <span
+                          className={
+                            emp.is_active
+                              ? "text-zinc-700 dark:text-zinc-300"
+                              : "text-rose-600 dark:text-rose-400"
+                          }
+                        >
+                          {emp.is_active ? "active" : "inactive"}
+                        </span>
                       </span>
                     </td>
                     {isAdmin && (
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="px-4 py-3 text-right">
                         {currentUser?.id !== emp.id ? (
                           <button
                             type="button"
                             disabled={busyId === emp.id}
                             onClick={() => void handleToggleStatus(emp)}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium disabled:opacity-60 ${
+                            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-60 ${
                               emp.is_active
-                                ? "border-rose-200 text-rose-600 hover:bg-rose-50"
-                                : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                                ? "border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                                : "border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
                             }`}
                           >
                             {emp.is_active ? (
                               <>
-                                <UserX className="h-3.5 w-3.5" />
+                                <UserX className="h-3 w-3" />
                                 Deactivate
                               </>
                             ) : (
                               <>
-                                <UserCheck className="h-3.5 w-3.5" />
-                                Reactivate
+                                <UserCheck className="h-3 w-3" />
+                                Restore
                               </>
                             )}
                           </button>
                         ) : (
-                          <span className="text-xs text-slate-400">You</span>
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:text-zinc-600">
+                            you
+                          </span>
                         )}
                       </td>
                     )}
@@ -264,29 +295,24 @@ export function TeamPage() {
           setOnboardOpen(false);
           setOnboardResult(null);
         }}
-        title={onboardResult ? "Employee onboarded" : "Onboard employee"}
-        description={
-          onboardResult
-            ? "Account created successfully."
-            : "Create an employee account and send welcome credentials."
-        }
+        title={onboardResult ? "Account created" : "Onboard employee"}
       >
         {onboardResult ? (
           <div className="space-y-4">
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               <p className="font-semibold">
                 {onboardResult.employee.name} ({onboardResult.employee.email})
               </p>
               <p className="mt-1">
                 {onboardResult.email_queued
-                  ? "A welcome email with temporary login credentials has been queued."
-                  : "SMTP is disabled in this environment. Share the temporary password below securely:"}
+                  ? "Welcome email with login credentials has been queued."
+                  : "SMTP is disabled. Share this one-time temporary password securely:"}
               </p>
             </div>
 
             {onboardResult.temporary_password && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                <code className="text-sm font-semibold text-slate-900">
+              <div className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-700 dark:bg-[#09090b]">
+                <code className="font-mono text-sm font-semibold text-zinc-950 dark:text-zinc-100">
                   {onboardResult.temporary_password}
                 </code>
                 <button
@@ -294,16 +320,16 @@ export function TeamPage() {
                   onClick={() =>
                     void copyTempPassword(onboardResult.temporary_password!)
                   }
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3 w-3 text-emerald-500" />
                       Copied
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-3 w-3" />
                       Copy
                     </>
                   )}
@@ -311,14 +337,14 @@ export function TeamPage() {
               </div>
             )}
 
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end pt-1">
               <button
                 type="button"
                 onClick={() => {
                   setOnboardOpen(false);
                   setOnboardResult(null);
                 }}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="rounded-md bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-emerald-500 dark:text-zinc-950"
               >
                 Done
               </button>
@@ -327,60 +353,52 @@ export function TeamPage() {
         ) : (
           <form onSubmit={handleOnboard} className="space-y-4">
             {formError && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
                 {formError}
               </div>
             )}
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Full name
-              </label>
+              <label className={labelCls}>Full name</label>
               <input
                 required
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Priya Sharma"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Work email
-              </label>
+              <label className={labelCls}>Work email</label>
               <input
                 required
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="priya@company.com"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Role
-                </label>
+                <label className={labelCls}>Role</label>
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className={inputCls}
                 >
                   <option value="member">Member</option>
                   <option value="admin">Admin</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Job title
-                </label>
+                <label className={labelCls}>Job title</label>
                 <input
                   maxLength={120}
                   value={jobTitle}
                   onChange={(e) => setJobTitle(e.target.value)}
-                  placeholder="e.g. Frontend Engineer"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  placeholder="Engineer"
+                  className={inputCls}
                 />
               </div>
             </div>
@@ -388,16 +406,16 @@ export function TeamPage() {
               <button
                 type="button"
                 onClick={() => setOnboardOpen(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-md border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="rounded-md bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
               >
-                {saving ? "Onboarding..." : "Create account"}
+                {saving ? "Creating..." : "Create account"}
               </button>
             </div>
           </form>

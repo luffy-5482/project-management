@@ -1,8 +1,11 @@
 export type UserRole = "admin" | "member";
 export type TaskStatus = "todo" | "in_progress" | "in_review" | "completed";
 export type TaskPriority = "low" | "medium" | "high" | "critical";
-export type TaskSortBy = "created_at" | "priority";
+export type TaskSortBy = "created_at" | "priority" | "position";
 export type SortDir = "asc" | "desc";
+export type IssueSeverity = "critical" | "high" | "medium" | "low";
+export type IssueStatus = "open" | "in_progress" | "resolved" | "closed";
+export type IssueSortBy = "created_at" | "severity";
 
 export interface EmployeeSummary {
   id: string;
@@ -23,6 +26,7 @@ export interface EmployeePublic {
   bio: string | null;
   avatar_url: string | null;
   is_active: boolean;
+  must_change_password: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -74,11 +78,28 @@ export interface Project {
   description: string | null;
   created_by: string;
   creator_name: string;
+  is_archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  archived_by_name: string | null;
   total_tasks: number;
   completed_tasks: number;
   completion_percentage: number;
+  member_count: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProjectMember {
+  project_id: string;
+  employee_id: string;
+  name: string;
+  email: string;
+  job_title: string | null;
+  avatar_url: string | null;
+  role: UserRole;
+  is_active: boolean;
+  added_at: string;
 }
 
 export interface ProjectListResponse {
@@ -98,6 +119,7 @@ export interface Task {
   description: string | null;
   status: TaskStatus;
   priority: TaskPriority;
+  position: number;
   created_at: string;
   updated_at: string;
 }
@@ -160,4 +182,110 @@ export interface DashboardSummary {
   project_progress: ProjectProgressItem[];
   activity_chart: ActivityChartPoint[];
   recent_activity: RecentActivityItem[];
+}
+
+export interface NotificationItem {
+  id: string;
+  recipient_id: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  project_id: string | null;
+  project_name: string | null;
+  task_id: string | null;
+  issue_id: string | null;
+  type: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  total: number;
+  unread_count: number;
+}
+
+export interface Attachment {
+  id: string;
+  project_id: string;
+  task_id: string | null;
+  uploaded_by: string;
+  uploader_name: string;
+  original_filename: string;
+  mime_type: string;
+  file_size: number;
+  is_image: boolean;
+  created_at: string;
+}
+
+export interface AttachmentListResponse {
+  items: Attachment[];
+  total: number;
+}
+
+export interface Issue {
+  id: string;
+  project_id: string;
+  project_name: string;
+  task_id: string | null;
+  task_title: string | null;
+  reporter_id: string;
+  reporter: EmployeeSummary;
+  assignee_id: string | null;
+  assignee: EmployeeSummary | null;
+  title: string;
+  description: string | null;
+  severity: IssueSeverity;
+  status: IssueStatus;
+  comment_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IssueListResponse {
+  items: Issue[];
+  total: number;
+}
+
+export interface IssueComment {
+  id: string;
+  issue_id: string;
+  author: EmployeeSummary;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IssueActivity {
+  id: number;
+  actor_id: string;
+  actor_name: string;
+  action: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ActivityLogItem {
+  id: number;
+  actor_id: string;
+  actor_name: string;
+  actor_email: string;
+  project_id: string | null;
+  project_name: string | null;
+  task_id: string | null;
+  task_title: string | null;
+  issue_id: string | null;
+  issue_title: string | null;
+  action: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ActivityLogListResponse {
+  items: ActivityLogItem[];
+  total: number;
+  limit: number;
+  offset: number;
 }

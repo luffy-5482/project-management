@@ -11,55 +11,66 @@ import {
   YAxis,
 } from "recharts";
 import { formatChartDay } from "../lib/format";
+import { useTheme } from "../lib/theme";
 import type { ActivityChartPoint, StatusCounts } from "../lib/types";
 
 export function ActivityAreaChart({ data }: { data: ActivityChartPoint[] }) {
+  const { isDark } = useTheme();
   const formatted = data.map((point) => ({
     ...point,
     label: formatChartDay(point.date),
   }));
 
+  const gridColor = isDark ? "#27272a" : "#e4e4e7";
+  const tickColor = isDark ? "#71717a" : "#71717a";
+  const strokeColor = isDark ? "#10b981" : "#059669";
+
   return (
-    <div className="h-64 w-full">
+    <div className="h-52 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={formatted}
-          margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+          margin={{ top: 6, right: 8, left: -24, bottom: 0 }}
         >
           <defs>
-            <linearGradient id="activityFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.22} />
-              <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+            <linearGradient id="velocityFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={strokeColor} stopOpacity={isDark ? 0.28 : 0.16} />
+              <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+          <CartesianGrid strokeDasharray="2 3" stroke={gridColor} vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: "#64748b" }}
+            tick={{ fontSize: 10, fill: tickColor, fontFamily: "ui-monospace, monospace" }}
             tickLine={false}
-            axisLine={false}
+            axisLine={{ stroke: gridColor }}
             interval="preserveStartEnd"
           />
           <YAxis
             allowDecimals={false}
-            tick={{ fontSize: 11, fill: "#64748b" }}
+            tick={{ fontSize: 10, fill: tickColor, fontFamily: "ui-monospace, monospace" }}
             tickLine={false}
             axisLine={false}
           />
           <Tooltip
             contentStyle={{
-              borderRadius: "8px",
-              border: "1px solid #e2e8f0",
-              fontSize: "12px",
+              borderRadius: "6px",
+              border: `1px solid ${isDark ? "#27272a" : "#e4e4e7"}`,
+              backgroundColor: isDark ? "#111114" : "#ffffff",
+              color: isDark ? "#f4f4f5" : "#09090b",
+              fontSize: "11px",
+              fontFamily: "ui-monospace, monospace",
             }}
+            labelStyle={{ color: isDark ? "#a1a1aa" : "#52525b" }}
           />
           <Area
             type="monotone"
             dataKey="count"
-            name="Actions"
-            stroke="#4f46e5"
-            strokeWidth={2}
-            fill="url(#activityFill)"
+            name="events"
+            stroke={strokeColor}
+            strokeWidth={1.75}
+            fill="url(#velocityFill)"
+            activeDot={{ r: 3, fill: strokeColor, strokeWidth: 0 }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -68,41 +79,49 @@ export function ActivityAreaChart({ data }: { data: ActivityChartPoint[] }) {
 }
 
 export function StatusBarChart({ counts }: { counts: StatusCounts }) {
+  const { isDark } = useTheme();
   const chartData = [
-    { name: "To Do", value: counts.todo, color: "#64748b" },
-    { name: "In Progress", value: counts.in_progress, color: "#0284c7" },
-    { name: "In Review", value: counts.in_review, color: "#d97706" },
-    { name: "Completed", value: counts.completed, color: "#059669" },
+    { name: "TODO", value: counts.todo, color: isDark ? "#71717a" : "#a1a1aa" },
+    { name: "IN_PROG", value: counts.in_progress, color: "#06b6d4" },
+    { name: "REVIEW", value: counts.in_review, color: "#f59e0b" },
+    { name: "DONE", value: counts.completed, color: "#10b981" },
   ];
 
+  const gridColor = isDark ? "#27272a" : "#e4e4e7";
+  const tickColor = "#71717a";
+
   return (
-    <div className="h-64 w-full">
+    <div className="h-52 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={chartData}
-          margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+          margin={{ top: 6, right: 8, left: -24, bottom: 0 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+          <CartesianGrid strokeDasharray="2 3" stroke={gridColor} vertical={false} />
           <XAxis
             dataKey="name"
-            tick={{ fontSize: 11, fill: "#64748b" }}
+            tick={{ fontSize: 10, fill: tickColor, fontFamily: "ui-monospace, monospace" }}
             tickLine={false}
-            axisLine={false}
+            axisLine={{ stroke: gridColor }}
           />
           <YAxis
             allowDecimals={false}
-            tick={{ fontSize: 11, fill: "#64748b" }}
+            tick={{ fontSize: 10, fill: tickColor, fontFamily: "ui-monospace, monospace" }}
             tickLine={false}
             axisLine={false}
           />
           <Tooltip
+            cursor={{ fill: isDark ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.03)" }}
             contentStyle={{
-              borderRadius: "8px",
-              border: "1px solid #e2e8f0",
-              fontSize: "12px",
+              borderRadius: "6px",
+              border: `1px solid ${isDark ? "#27272a" : "#e4e4e7"}`,
+              backgroundColor: isDark ? "#111114" : "#ffffff",
+              color: isDark ? "#f4f4f5" : "#09090b",
+              fontSize: "11px",
+              fontFamily: "ui-monospace, monospace",
             }}
           />
-          <Bar dataKey="value" name="Tasks" radius={[6, 6, 0, 0]} maxBarSize={48}>
+          <Bar dataKey="value" name="tasks" radius={[3, 3, 0, 0]} maxBarSize={42}>
             {chartData.map((entry) => (
               <Cell key={entry.name} fill={entry.color} />
             ))}

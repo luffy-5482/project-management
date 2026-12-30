@@ -7,6 +7,13 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from app.models.base import TaskPriority, TaskStatus, UserRole
 
 
+import re
+
+_LOCAL_AVATAR_RE = re.compile(
+    r"^/api/users/[0-9a-fA-F-]{36}/avatar(\?v=\d+)?$"
+)
+
+
 def _validate_safe_url(value: str | None) -> str | None:
     if value is None:
         return None
@@ -15,6 +22,8 @@ def _validate_safe_url(value: str | None) -> str | None:
         return None
     if len(stripped) > 2048:
         raise ValueError("Avatar URL must be at most 2048 characters")
+    if _LOCAL_AVATAR_RE.match(stripped):
+        return stripped
     parsed = urlparse(stripped)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise ValueError("Avatar URL must be a valid http or https URL")
@@ -44,6 +53,7 @@ class EmployeePublic(BaseModel):
     bio: str | None = None
     avatar_url: str | None = None
     is_active: bool
+    must_change_password: bool = False
     created_at: datetime
     updated_at: datetime
 

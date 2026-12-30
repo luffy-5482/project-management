@@ -30,7 +30,8 @@ async def clean_state() -> AsyncIterator[None]:
     async with SessionLocal() as session:
         await session.execute(
             text(
-                "TRUNCATE TABLE activity_logs, tasks, projects, employees "
+                "TRUNCATE TABLE notifications, attachments, issue_comments, issues, "
+                "activity_logs, tasks, project_members, projects, employees "
                 "RESTART IDENTITY CASCADE"
             )
         )

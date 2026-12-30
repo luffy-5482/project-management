@@ -14,7 +14,17 @@ settings = get_settings()
 
 from app.core import cache as cache_module  # noqa: E402
 from app.core.database import SessionLocal, engine  # noqa: E402
-from app.routers import auth, dashboard, projects, tasks, users  # noqa: E402
+from app.routers import (  # noqa: E402
+    attachments,
+    auth,
+    dashboard,
+    issues,
+    logs,
+    notifications,
+    projects,
+    tasks,
+    users,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -52,6 +62,10 @@ app.include_router(users.admin_router)
 app.include_router(projects.router)
 app.include_router(tasks.router)
 app.include_router(dashboard.router)
+app.include_router(notifications.router)
+app.include_router(attachments.router)
+app.include_router(issues.router)
+app.include_router(logs.router)
 
 
 @app.get("/api/health", tags=["health"])

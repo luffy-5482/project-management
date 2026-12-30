@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Callable
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,8 +14,14 @@ from app.models.employee import Employee
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+_ALLOWED_BEFORE_PASSWORD_CHANGE = {
+    ("GET", "/api/users/me"),
+    ("POST", "/api/auth/change-password"),
+}
+
 
 async def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> Employee:
@@ -50,6 +56,14 @@ async def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is deactivated",
         )
+
+    if user.must_change_password:
+        route_key = (request.method.upper(), request.url.path.rstrip("/"))
+        if route_key not in _ALLOWED_BEFORE_PASSWORD_CHANGE:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Password change required before accessing the workspace",
+            )
 
     return user
 

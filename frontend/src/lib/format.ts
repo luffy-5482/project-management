@@ -1,4 +1,24 @@
-import type { TaskPriority, TaskStatus } from "./types";
+import type { IssueSeverity, IssueStatus, TaskPriority, TaskStatus } from "./types";
+
+export const ISSUE_STATUS_OPTIONS: { value: IssueStatus; label: string }[] = [
+  { value: "open", label: "Open" },
+  { value: "in_progress", label: "In Progress" },
+  { value: "resolved", label: "Resolved" },
+  { value: "closed", label: "Closed" },
+];
+
+export const ISSUE_SEVERITY_OPTIONS: { value: IssueSeverity; label: string }[] = [
+  { value: "critical", label: "Critical" },
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+];
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 export const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: "todo", label: "To Do" },
@@ -48,16 +68,44 @@ export function actionLabel(action: string): string {
       return "updated project";
     case "project.deleted":
       return "deleted project";
+    case "project.archived":
+      return "archived project";
+    case "project.restored":
+      return "restored project";
+    case "project.member_added":
+      return "added a member to";
+    case "project.member_removed":
+      return "removed a member from";
     case "task.created":
       return "created task";
     case "task.updated":
       return "updated task";
     case "task.status_changed":
       return "changed status on";
+    case "task.reordered":
+      return "reordered task";
     case "task.reassigned":
       return "reassigned task";
     case "task.deleted":
       return "deleted task";
+    case "issue.created":
+      return "raised issue";
+    case "issue.updated":
+      return "updated issue";
+    case "issue.status_changed":
+      return "changed status on issue";
+    case "issue.reassigned":
+      return "reassigned issue";
+    case "issue.reopened":
+      return "reopened issue";
+    case "issue.commented":
+      return "commented on issue";
+    case "issue.deleted":
+      return "deleted issue";
+    case "attachment.uploaded":
+      return "uploaded file in";
+    case "attachment.deleted":
+      return "deleted file in";
     case "employee.onboarded":
       return "onboarded a new employee";
     case "employee.activated":
@@ -114,6 +162,9 @@ export function formatChartDay(isoDate: string): string {
 
 export function isSafeHttpUrl(url: string | null | undefined): boolean {
   if (!url) return false;
+  if (/^\/api\/users\/[0-9a-fA-F-]{36}\/avatar(\?v=\d+)?$/.test(url)) {
+    return true;
+  }
   try {
     const parsed = new URL(url);
     return parsed.protocol === "http:" || parsed.protocol === "https:";

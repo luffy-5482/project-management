@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     seed_admin_name: str = Field("Team Lead Admin", alias="SEED_ADMIN_NAME")
     seed_admin_title: str = Field("Engineering Manager", alias="SEED_ADMIN_TITLE")
 
+    upload_dir: str = Field("/app/uploads", alias="UPLOAD_DIR")
+    upload_max_bytes: int = Field(10 * 1024 * 1024, alias="UPLOAD_MAX_BYTES", ge=1024)
+    log_retention_days: int = Field(90, alias="LOG_RETENTION_DAYS", ge=1, le=3650)
+
     @property
     def cors_origins(self) -> list[str]:
         origins = [
