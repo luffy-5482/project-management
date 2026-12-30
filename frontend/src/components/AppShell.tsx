@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  Bell,
   FolderKanban,
   LayoutGrid,
   LogOut,
@@ -11,6 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import { Avatar, RoleBadge } from "./StatusBadge";
@@ -19,6 +21,7 @@ const NAV_ITEMS = [
   { to: "/dashboard", label: "Overview", icon: LayoutGrid },
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/team", label: "Team", icon: Users },
+  { to: "/notifications", label: "Notifications", icon: Bell },
   { to: "/profile", label: "Profile", icon: User },
 ];
 
@@ -28,6 +31,7 @@ function routeTitle(pathname: string): string {
   if (pathname.startsWith("/projects")) return "Projects";
   if (pathname.startsWith("/team/")) return "Team / Profile";
   if (pathname.startsWith("/team")) return "Team";
+  if (pathname.startsWith("/notifications")) return "Inbox / Notifications";
   if (pathname.startsWith("/profile")) return "Account / Profile";
   return "Workspace";
 }
@@ -44,12 +48,32 @@ export function AppShell({
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     if (!loading && !user) {
       navigate("/login", { replace: true });
     }
   }, [loading, user, navigate]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const res = await api.getUnreadCount();
+        if (active) setUnreadCount(res.unread_count);
+      } catch {
+        // Non-blocking badge poll
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [user, location.pathname]);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -190,6 +214,18 @@ export function AppShell({
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {user.role === "admin" ? "admin console" : "member view"}
             </span>
+            <Link
+              to="/notifications"
+              aria-label="Notifications"
+              className="relative inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition-colors hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[9px] font-bold text-zinc-950">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </Link>
             <button
               type="button"
               onClick={toggleTheme}

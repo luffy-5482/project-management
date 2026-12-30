@@ -221,3 +221,19 @@ Select `backend\.venv\Scripts\python.exe` in VS Code (`Ctrl+Shift+P` → **Pytho
 8. **Frontend Framework & Fonts**: Uses plain React 19 + Vite + React Router (served via `nginx:alpine`) instead of Next.js for simplicity and readability, and uses the system UI font stack so Docker/offline builds never fail on external font fetches.
 9. **Auth Token Storage**: The frontend stores the JWT in `localStorage` for simplicity across separate API/frontend origins (`localhost:3000` -> `localhost:8000`). For hardened production deployments behind a shared domain, migrating to `HttpOnly; Secure; SameSite=Lax` cookies is recommended.
 10. **Extra Auth Endpoint**: Added `POST /api/auth/change-password` so onboarded users can replace their temporary password from the Profile page.
+11. **RBAC View Isolation (`project_members`)**:
+    - Admins can view and manage all projects, tasks, issues, attachments, and org-wide dashboard stats.
+    - Members can **only** view projects they belong to (explicitly added via `POST /api/projects/{id}/members` or auto-added when assigned a task or issue). Direct access to non-member projects, tasks, Kanban moves, attachments, or issues returns `403 Forbidden`.
+    - Member dashboards and teammate profiles (`GET /api/users/{id}`) are strictly scoped to projects the viewer can access.
+    - Redis cache fields are scoped per user for `projects:list` and `dashboard:summary`, and `GET /api/projects/{id}` checks project access *before* reading Redis.
+12. **Project Archive & Restore Policy**:
+    - Archiving is soft (`is_archived`, `archived_at`, `archived_by`) and hides the project from the default `GET /api/projects` listing (visible under `GET /api/projects?archived=true`).
+    - **Existing tasks policy while archived**: Existing tasks, issues, and attachments remain **read-only** (view & download allowed for authorized users). Creating new tasks, editing/moving/deleting tasks, raising/updating/commenting on issues, and uploading/deleting attachments return `400 Bad Request` until the project is restored.
+13. **Attachments Storage & Validation**:
+    - Uploaded file bytes are validated strictly by **magic bytes** (`PNG`, `JPEG`, `GIF`, `WebP`, `PDF`) and size limit (`UPLOAD_MAX_BYTES`, default `10 MB`) — filename extensions and browser-provided `Content-Type` headers are never trusted.
+    - Files are stored on disk under `UPLOAD_DIR` (Docker volume `uploads_data`) using UUID storage keys with path-traversal guards and served with `X-Content-Type-Options: nosniff`.
+14. **Notifications**:
+    - Strictly private per user (`GET /api/notifications`, `PATCH /api/notifications/{id}/read` returns `403` for another user's notification).
+    - Triggered automatically for task assignment/reassignment, task status changes, issue raised/assigned/reopened/status changed, and `@name` / `@email` mentions in issue comments.
+15. **Kanban Board Ordering**:
+    - Tasks store a persistent `position` integer per `(project_id, status)` column. `PATCH /api/tasks/{id}/move` re-sequences columns atomically inside PostgreSQL while enforcing admin/assignee permissions and blocking moves in archived projects.

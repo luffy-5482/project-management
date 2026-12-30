@@ -1,11 +1,23 @@
 import type {
+  Attachment,
+  AttachmentListResponse,
   DashboardSummary,
   EmployeeDetail,
   EmployeeListResponse,
   EmployeeOnboardResponse,
   EmployeePublic,
+  Issue,
+  IssueActivity,
+  IssueComment,
+  IssueListResponse,
+  IssueSeverity,
+  IssueSortBy,
+  IssueStatus,
+  NotificationItem,
+  NotificationListResponse,
   Project,
   ProjectListResponse,
+  ProjectMember,
   SortDir,
   Task,
   TaskListResponse,
@@ -180,12 +192,48 @@ export const api = {
     );
   },
 
-  listProjects(limit = 50, offset = 0): Promise<ProjectListResponse> {
+  listProjects(limit = 50, offset = 0, archived = false): Promise<ProjectListResponse> {
     const params = new URLSearchParams({
       limit: String(limit),
       offset: String(offset),
+      archived: String(archived),
     });
     return request<ProjectListResponse>(`/api/projects?${params.toString()}`);
+  },
+
+  archiveProject(id: string): Promise<Project> {
+    return request<Project>(`/api/projects/${encodeURIComponent(id)}/archive`, {
+      method: "POST",
+    });
+  },
+
+  restoreProject(id: string): Promise<Project> {
+    return request<Project>(`/api/projects/${encodeURIComponent(id)}/restore`, {
+      method: "POST",
+    });
+  },
+
+  listProjectMembers(projectId: string): Promise<ProjectMember[]> {
+    return request<ProjectMember[]>(
+      `/api/projects/${encodeURIComponent(projectId)}/members`
+    );
+  },
+
+  addProjectMember(projectId: string, employee_id: string): Promise<ProjectMember[]> {
+    return request<ProjectMember[]>(
+      `/api/projects/${encodeURIComponent(projectId)}/members`,
+      {
+        method: "POST",
+        body: JSON.stringify({ employee_id }),
+      }
+    );
+  },
+
+  removeProjectMember(projectId: string, employeeId: string): Promise<void> {
+    return request<void>(
+      `/api/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(employeeId)}`,
+      { method: "DELETE" }
+    );
   },
 
   getProject(id: string): Promise<Project> {
@@ -284,7 +332,177 @@ export const api = {
     });
   },
 
+  moveTask(taskId: string, status: TaskStatus, position: number): Promise<Task> {
+    return request<Task>(`/api/tasks/${encodeURIComponent(taskId)}/move`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, position }),
+    });
+  },
+
   getDashboard(): Promise<DashboardSummary> {
     return request<DashboardSummary>("/api/dashboard");
+  },
+
+  listNotifications(unreadOnly = false): Promise<NotificationListResponse> {
+    const params = new URLSearchParams({
+      unread_only: String(unreadOnly),
+      limit: "100",
+    });
+    return request<NotificationListResponse>(`/api/notifications?${params.toString()}`);
+  },
+
+  getUnreadCount(): Promise<{ unread_count: number }> {
+    return request<{ unread_count: number }>("/api/notifications/unread-count");
+  },
+
+  markNotificationRead(id: string): Promise<NotificationItem> {
+    return request<NotificationItem>(
+      `/api/notifications/${encodeURIComponent(id)}/read`,
+      { method: "PATCH" }
+    );
+  },
+
+  markAllNotificationsRead(): Promise<{ unread_count: number }> {
+    return request<{ unread_count: number }>("/api/notifications/read-all", {
+      method: "POST",
+    });
+  },
+
+  listProjectAttachments(projectId: string): Promise<AttachmentListResponse> {
+    return request<AttachmentListResponse>(
+      `/api/projects/${encodeURIComponent(projectId)}/attachments`
+    );
+  },
+
+  async uploadProjectAttachment(projectId: string, file: File): Promise<Attachment> {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Attachment>(
+      `/api/projects/${encodeURIComponent(projectId)}/attachments`,
+      { method: "POST", body: form }
+    );
+  },
+
+  listTaskAttachments(taskId: string): Promise<AttachmentListResponse> {
+    return request<AttachmentListResponse>(
+      `/api/tasks/${encodeURIComponent(taskId)}/attachments`
+    );
+  },
+
+  async uploadTaskAttachment(taskId: string, file: File): Promise<Attachment> {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Attachment>(
+      `/api/tasks/${encodeURIComponent(taskId)}/attachments`,
+      { method: "POST", body: form }
+    );
+  },
+
+  async fetchAttachmentBlob(attachmentId: string, inline = false): Promise<Blob> {
+    const headers = new Headers();
+    const token = getStoredToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const response = await fetch(
+      `${API_BASE}/api/attachments/${encodeURIComponent(attachmentId)}/download${inline ? "?inline=true" : ""}`,
+      { headers, cache: "no-store" }
+    );
+    if (!response.ok) {
+      throw new ApiError(`Download failed (${response.status})`, response.status);
+    }
+    return response.blob();
+  },
+
+  deleteAttachment(attachmentId: string): Promise<void> {
+    return request<void>(`/api/attachments/${encodeURIComponent(attachmentId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  listIssues(
+    projectId: string,
+    filters: {
+      status?: IssueStatus | "";
+      severity?: IssueSeverity | "";
+      assignee_id?: string;
+      q?: string;
+      sort_by?: IssueSortBy;
+      sort_dir?: SortDir;
+    } = {}
+  ): Promise<IssueListResponse> {
+    const params = new URLSearchParams();
+    if (filters.status) params.set("status", filters.status);
+    if (filters.severity) params.set("severity", filters.severity);
+    if (filters.assignee_id) params.set("assignee_id", filters.assignee_id);
+    if (filters.q && filters.q.trim()) params.set("q", filters.q.trim());
+    if (filters.sort_by) params.set("sort_by", filters.sort_by);
+    if (filters.sort_dir) params.set("sort_dir", filters.sort_dir);
+    params.set("limit", "200");
+    return request<IssueListResponse>(
+      `/api/projects/${encodeURIComponent(projectId)}/issues?${params.toString()}`
+    );
+  },
+
+  createIssue(
+    projectId: string,
+    payload: {
+      title: string;
+      description?: string | null;
+      task_id?: string | null;
+      assignee_id?: string | null;
+      severity?: IssueSeverity;
+    }
+  ): Promise<Issue> {
+    return request<Issue>(
+      `/api/projects/${encodeURIComponent(projectId)}/issues`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  updateIssue(
+    issueId: string,
+    payload: {
+      title?: string;
+      description?: string | null;
+      task_id?: string | null;
+      assignee_id?: string | null;
+      severity?: IssueSeverity;
+      status?: IssueStatus;
+    }
+  ): Promise<Issue> {
+    return request<Issue>(`/api/issues/${encodeURIComponent(issueId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  reopenIssue(issueId: string): Promise<Issue> {
+    return request<Issue>(`/api/issues/${encodeURIComponent(issueId)}/reopen`, {
+      method: "POST",
+    });
+  },
+
+  deleteIssue(issueId: string): Promise<void> {
+    return request<void>(`/api/issues/${encodeURIComponent(issueId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  listIssueComments(issueId: string): Promise<IssueComment[]> {
+    return request<IssueComment[]>(
+      `/api/issues/${encodeURIComponent(issueId)}/comments`
+    );
+  },
+
+  addIssueComment(issueId: string, body: string): Promise<IssueComment> {
+    return request<IssueComment>(
+      `/api/issues/${encodeURIComponent(issueId)}/comments`,
+      { method: "POST", body: JSON.stringify({ body }) }
+    );
+  },
+
+  listIssueActivity(issueId: string): Promise<IssueActivity[]> {
+    return request<IssueActivity[]>(
+      `/api/issues/${encodeURIComponent(issueId)}/activity`
+    );
   },
 };
