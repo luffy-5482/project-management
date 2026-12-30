@@ -30,6 +30,11 @@ class ActivityLog(Base):
         ForeignKey("tasks.id", ondelete="SET NULL"),
         nullable=True,
     )
+    issue_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("issues.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     action: Mapped[str] = mapped_column(String(50), nullable=False)
     details: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
