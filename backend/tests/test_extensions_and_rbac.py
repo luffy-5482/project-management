@@ -1,7 +1,12 @@
 import io
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from httpx import AsyncClient
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.activity_log import ActivityLog
 
 PNG_BYTES = (
     b"\x89PNG\r\n\x1a\n"
@@ -454,3 +459,46 @@ async def test_role_scoped_logs_and_notification_read_unread_tracking(
     assert marked_unread.status_code == 200
     assert marked_unread.json()["is_read"] is False
     assert marked_unread.json()["read_at"] is None
+
+
+async def test_logs_cleanup_admin_only_and_respects_retention(
+    client: AsyncClient, db_session: AsyncSession, admin_user, member_user
+):
+    _, _, admin_h = admin_user
+    _, _, bob_h = member_user
+
+    # Create two projects so activity logs exist
+    p_old = (
+        await client.post("/api/projects", headers=admin_h, json={"name": "Old Log Proj"})
+    ).json()
+    p_new = (
+        await client.post("/api/projects", headers=admin_h, json={"name": "New Log Proj"})
+    ).json()
+
+    # Backdate the first project's activity log to 120 days ago
+    old_ts = datetime.now(timezone.utc) - timedelta(days=120)
+    await db_session.execute(
+        update(ActivityLog)
+        .where(ActivityLog.project_id == uuid.UUID(p_old["id"]))
+        .values(created_at=old_ts)
+    )
+    await db_session.commit()
+
+    # Member must receive 403
+    assert (
+        await client.post("/api/logs/cleanup?older_than_days=90", headers=bob_h)
+    ).status_code == 403
+
+    # Admin purges logs older than 90 days
+    res = await client.post("/api/logs/cleanup?older_than_days=90", headers=admin_h)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["deleted_count"] == 1
+    assert body["older_than_days"] == 90
+
+    # Verify old log is deleted, new log remains, and cleanup audit row was recorded
+    logs = (await client.get("/api/logs?limit=50", headers=admin_h)).json()["items"]
+    assert all(row["project_id"] != p_old["id"] for row in logs)
+    assert any(row["project_id"] == p_new["id"] for row in logs)
+    assert any(row["action"] == "logs.cleaned_up" for row in logs)
+

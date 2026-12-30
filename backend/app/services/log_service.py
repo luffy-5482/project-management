@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import cast, func, or_, select, String
+from sqlalchemy import String, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity_log import ActivityLog
@@ -8,12 +9,17 @@ from app.models.employee import Employee
 from app.models.issue import Issue
 from app.models.project import Project
 from app.models.task import Task
-from app.schemas.activity_log import ActivityLogItem, ActivityLogListResponse
+from app.schemas.activity_log import (
+    ActivityLogItem,
+    ActivityLogListResponse,
+    LogCleanupResponse,
+)
 from app.services.access_service import (
     accessible_project_ids_subquery,
     ensure_project_access,
     is_admin,
 )
+from app.services.activity_service import record_activity
 
 
 def _escape_like(value: str) -> str:
@@ -129,4 +135,28 @@ async def list_activity_logs(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+async def cleanup_old_logs(
+    db: AsyncSession,
+    actor: Employee,
+    older_than_days: int,
+) -> LogCleanupResponse:
+    """Delete audit log rows older than the configured retention window."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=older_than_days)
+    result = await db.execute(
+        delete(ActivityLog).where(ActivityLog.created_at < cutoff)
+    )
+    deleted_count = int(result.rowcount or 0)
+    record_activity(
+        db,
+        actor_id=actor.id,
+        action="logs.cleaned_up",
+        details={"older_than_days": older_than_days, "deleted_count": deleted_count},
+    )
+    await db.commit()
+    return LogCleanupResponse(
+        deleted_count=deleted_count,
+        older_than_days=older_than_days,
     )

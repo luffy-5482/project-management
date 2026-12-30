@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, ArrowUpRight, Plus, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Bell,
+  FolderKanban,
+  Plus,
+  RefreshCw,
+  ScrollText,
+  User,
+  UserPlus,
+} from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { ActivityAreaChart, StatusBarChart } from "../components/DashboardCharts";
 import { ProgressBar } from "../components/ProgressBar";
@@ -139,6 +149,83 @@ export function DashboardPage() {
         </div>
       ) : data ? (
         <div className="space-y-3">
+          {/* Role-Tailored Quick Actions */}
+          <div className="flex flex-wrap items-center gap-1.5 rounded border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-[#111114]">
+            <span className="mr-1.5 font-mono text-[10px] font-medium uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+              Quick Actions
+            </span>
+            {isAdmin ? (
+              <>
+                <Link
+                  to="/projects?new=1"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-900 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-zinc-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                >
+                  <Plus className="h-3 w-3" />
+                  New Project
+                </Link>
+                <Link
+                  to="/team?new=1"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <UserPlus className="h-3 w-3" />
+                  Onboard Member
+                </Link>
+                <Link
+                  to="/projects"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <FolderKanban className="h-3 w-3" />
+                  Manage Projects
+                </Link>
+                <Link
+                  to="/notifications"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <Bell className="h-3 w-3" />
+                  Notifications
+                </Link>
+                <Link
+                  to="/logs"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <ScrollText className="h-3 w-3" />
+                  Audit Logs
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/projects"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-900 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-zinc-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                >
+                  <FolderKanban className="h-3 w-3" />
+                  My Projects
+                </Link>
+                <Link
+                  to="/notifications"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <Bell className="h-3 w-3" />
+                  Notifications
+                </Link>
+                <Link
+                  to="/logs"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <ScrollText className="h-3 w-3" />
+                  My Logs
+                </Link>
+                <Link
+                  to="/profile"
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <User className="h-3 w-3" />
+                  My Tasks &amp; Profile
+                </Link>
+              </>
+            )}
+          </div>
+
           {/* Data-Dense 6-Cell KPI Telemetry Strip */}
           <div className="grid grid-cols-2 divide-x divide-y divide-zinc-200 overflow-hidden rounded border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#111114] sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
             <MetricCell label="PROJECTS" value={data.total_projects} meta="active repos" />

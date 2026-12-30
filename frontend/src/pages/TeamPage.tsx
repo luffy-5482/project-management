@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   Check,
@@ -23,6 +23,7 @@ const labelCls =
 
 export function TeamPage() {
   const { user: currentUser, isAdmin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [employees, setEmployees] = useState<EmployeePublic[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +31,14 @@ export function TeamPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [onboardOpen, setOnboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (isAdmin && searchParams.get("new") === "1") {
+      setOnboardOpen(true);
+      searchParams.delete("new");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [isAdmin, searchParams, setSearchParams]);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<UserRole>("member");

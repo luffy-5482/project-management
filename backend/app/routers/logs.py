@@ -3,10 +3,12 @@ import uuid
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_role
+from app.models.base import UserRole
 from app.models.employee import Employee
-from app.schemas.activity_log import ActivityLogListResponse
+from app.schemas.activity_log import ActivityLogListResponse, LogCleanupResponse
 from app.services import log_service
 
 router = APIRouter(prefix="/api/logs", tags=["logs"])
@@ -33,3 +35,17 @@ async def list_logs(
         limit=limit,
         offset=offset,
     )
+
+
+@router.post("/cleanup", response_model=LogCleanupResponse)
+async def cleanup_logs(
+    older_than_days: int | None = Query(None, ge=1, le=3650),
+    admin_user: Employee = Depends(require_role(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> LogCleanupResponse:
+    days = (
+        older_than_days
+        if older_than_days is not None
+        else get_settings().log_retention_days
+    )
+    return await log_service.cleanup_old_logs(db, admin_user, days)

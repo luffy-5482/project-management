@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   Archive,
@@ -18,6 +18,7 @@ import type { Project } from "../lib/types";
 
 export function ProjectsPage() {
   const { isAdmin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [projects, setProjects] = useState<Project[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -25,6 +26,15 @@ export function ProjectsPage() {
   const [filterQuery, setFilterQuery] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
+
+  useEffect(() => {
+    if (isAdmin && searchParams.get("new") === "1") {
+      setShowArchived(false);
+      setCreateOpen(true);
+      searchParams.delete("new");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [isAdmin, searchParams, setSearchParams]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);

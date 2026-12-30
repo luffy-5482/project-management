@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, RefreshCw, Search, Trash2 } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -84,6 +84,34 @@ export function LogsPage() {
   const [actionFilter, setActionFilter] = useState("");
   const [projectFilter, setProjectFilter] = useState("");
   const [offset, setOffset] = useState(0);
+  const [retentionDays, setRetentionDays] = useState(90);
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanupMsg, setCleanupMsg] = useState<string | null>(null);
+
+  const handleCleanup = async () => {
+    if (
+      !window.confirm(
+        `Permanently delete audit log entries older than ${retentionDays} days?`
+      )
+    ) {
+      return;
+    }
+    setCleaning(true);
+    setCleanupMsg(null);
+    setError(null);
+    try {
+      const res = await api.cleanupLogs(retentionDays);
+      setCleanupMsg(
+        `Deleted ${res.deleted_count} log ${res.deleted_count === 1 ? "entry" : "entries"} older than ${res.older_than_days} days.`
+      );
+      setOffset(0);
+      await loadLogs();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Log cleanup failed.");
+    } finally {
+      setCleaning(false);
+    }
+  };
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -146,16 +174,49 @@ export function LogsPage() {
             scope: {isAdmin ? "all organization" : "my projects & actions"}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadLogs()}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
-          SYNC
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isAdmin && (
+            <>
+              <select
+                value={retentionDays}
+                onChange={(e) => setRetentionDays(Number(e.target.value))}
+                aria-label="Log retention days"
+                className="rounded border border-zinc-200 bg-white px-2 py-1 font-mono text-[11px] text-zinc-700 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-300"
+              >
+                <option value={30}>&gt; 30d</option>
+                <option value={90}>&gt; 90d</option>
+                <option value={180}>&gt; 180d</option>
+                <option value={365}>&gt; 365d</option>
+              </select>
+              <button
+                type="button"
+                disabled={cleaning}
+                onClick={() => void handleCleanup()}
+                className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:border-rose-500/30 dark:bg-[#111114] dark:text-rose-400"
+              >
+                <Trash2 className="h-3 w-3" />
+                {cleaning ? "CLEANING..." : "PURGE"}
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => void loadLogs()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-400 dark:hover:text-zinc-100"
+          >
+            <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+            SYNC
+          </button>
+        </div>
       </div>
+
+      {cleanupMsg && (
+        <div className="mb-3 flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+          <span>{cleanupMsg}</span>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="mb-3 flex flex-wrap items-center gap-2">

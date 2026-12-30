@@ -531,4 +531,12 @@ export const api = {
     params.set("offset", String(filters.offset ?? 0));
     return request<ActivityLogListResponse>(`/api/logs?${params.toString()}`);
   },
+
+  cleanupLogs(olderThanDays?: number): Promise<{ deleted_count: number; older_than_days: number }> {
+    const qs = olderThanDays ? `?older_than_days=${olderThanDays}` : "";
+    return request<{ deleted_count: number; older_than_days: number }>(
+      `/api/logs/cleanup${qs}`,
+      { method: "POST" }
+    );
+  },
 };

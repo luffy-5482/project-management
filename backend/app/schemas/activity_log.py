@@ -26,3 +26,8 @@ class ActivityLogListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class LogCleanupResponse(BaseModel):
+    deleted_count: int
+    older_than_days: int
