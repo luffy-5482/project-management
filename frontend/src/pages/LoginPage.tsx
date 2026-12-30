@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, ArrowRight, CheckCircle2, Moon, Sun } from "lucide-react";
+import { BrandLogo } from "../components/BrandLogo";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
@@ -59,10 +60,10 @@ export function LoginPage() {
       </button>
 
       <div className="w-full max-w-sm">
-        {/* Minimal mark */}
+        {/* Brand mark */}
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-9 w-9 items-center justify-center rounded-md border border-zinc-900 bg-zinc-900 font-mono text-xs font-bold text-white dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-400">
-            PF
+          <div className="mb-4 flex justify-center">
+            <BrandLogo size="lg" />
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             Sign in to ProjectFlow

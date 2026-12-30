@@ -6,9 +6,9 @@ import {
   EyeOff,
   LogOut,
   Moon,
-  ShieldCheck,
   Sun,
 } from "lucide-react";
+import { BrandLogo } from "../components/BrandLogo";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
@@ -103,8 +103,8 @@ export function ChangePasswordPage() {
 
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/70 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-400">
-            <ShieldCheck className="h-5 w-5" />
+          <div className="mb-3 flex justify-center">
+            <BrandLogo size="md" />
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             Set your permanent password

@@ -1,6 +1,8 @@
+import time
 import uuid
+from pathlib import Path
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +29,126 @@ from app.services.access_service import accessible_project_ids_subquery, is_admi
 from app.services.activity_service import record_activity
 
 DASHBOARD_CACHE_KEY = "dashboard:summary"
+AVATAR_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
+
+_AVATAR_MIME_TO_EXT = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+}
+
+
+def _detect_image_type(header: bytes) -> tuple[str, str]:
+    """Validate avatar image strictly from magic bytes."""
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", ".png"
+    if header.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", ".jpg"
+    if header.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif", ".gif"
+    if len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+        return "image/webp", ".webp"
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Only PNG, JPEG, GIF, and WebP images are allowed for profile photos",
+    )
+
+
+def _avatar_dir() -> Path:
+    root = Path(get_settings().upload_dir).resolve()
+    target = (root / "avatars").resolve()
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def _remove_existing_avatar_files(employee_id: uuid.UUID) -> None:
+    folder = _avatar_dir()
+    for ext in _AVATAR_MIME_TO_EXT.values():
+        candidate = (folder / f"{employee_id}{ext}").resolve()
+        if candidate.is_relative_to(folder) and candidate.is_file():
+            candidate.unlink(missing_ok=True)
+
+
+async def upload_own_avatar(
+    db: AsyncSession,
+    actor: Employee,
+    file: UploadFile,
+) -> EmployeePublic:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > AVATAR_MAX_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="Profile photo exceeds the 5 MB limit",
+            )
+        chunks.append(chunk)
+
+    if total == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is empty",
+        )
+
+    content = b"".join(chunks)
+    _mime_type, ext = _detect_image_type(content[:16])
+
+    folder = _avatar_dir()
+    _remove_existing_avatar_files(actor.id)
+    target = (folder / f"{actor.id}{ext}").resolve()
+    if not target.is_relative_to(folder):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid avatar path",
+        )
+    target.write_bytes(content)
+
+    actor.avatar_url = f"/api/users/{actor.id}/avatar?v={int(time.time() * 1000)}"
+    record_activity(
+        db,
+        actor_id=actor.id,
+        action="employee.profile_updated",
+        details={"employee_id": str(actor.id), "fields": ["avatar_url"]},
+    )
+    await db.commit()
+    await db.refresh(actor)
+    await invalidate(DASHBOARD_CACHE_KEY)
+    return EmployeePublic.model_validate(actor)
+
+
+async def delete_own_avatar(
+    db: AsyncSession,
+    actor: Employee,
+) -> EmployeePublic:
+    _remove_existing_avatar_files(actor.id)
+    actor.avatar_url = None
+    record_activity(
+        db,
+        actor_id=actor.id,
+        action="employee.profile_updated",
+        details={"employee_id": str(actor.id), "fields": ["avatar_url"]},
+    )
+    await db.commit()
+    await db.refresh(actor)
+    await invalidate(DASHBOARD_CACHE_KEY)
+    return EmployeePublic.model_validate(actor)
+
+
+def get_employee_avatar_file(employee_id: uuid.UUID) -> tuple[Path, str]:
+    folder = _avatar_dir()
+    for mime_type, ext in _AVATAR_MIME_TO_EXT.items():
+        candidate = (folder / f"{employee_id}{ext}").resolve()
+        if candidate.is_relative_to(folder) and candidate.is_file():
+            return candidate, mime_type
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Avatar not found",
+    )
 
 
 async def list_employees(

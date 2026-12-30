@@ -18,6 +18,7 @@ import type {
   IssueStatus,
   Task,
 } from "../lib/types";
+import { AttachmentsPanel } from "./AttachmentsPanel";
 import { Modal } from "./Modal";
 import { Avatar } from "./StatusBadge";
 
@@ -554,6 +555,17 @@ export function IssuesPanel({
                   Delete
                 </button>
               )}
+            </div>
+
+            {/* Attachments */}
+            <div className="border-t border-zinc-100 pt-3 dark:border-zinc-800">
+              <AttachmentsPanel
+                scope="issue"
+                scopeId={active.id}
+                readOnly={readOnly}
+                canUpload={true}
+                compact
+              />
             </div>
 
             {/* Comments */}

@@ -392,6 +392,111 @@ async def test_issues_lifecycle_comments_mentions_and_private_notifications(
     ).status_code == 404
 
 
+async def test_issue_attachments_upload_list_download_rbac(
+    client: AsyncClient, admin_user, member_user, second_member_user
+):
+    _, _, admin_h = admin_user
+    bob, _, bob_h = member_user
+    _, _, charlie_h = second_member_user
+
+    proj = (
+        await client.post("/api/projects", headers=admin_h, json={"name": "Issue Files"})
+    ).json()
+    await client.post(
+        f"/api/projects/{proj['id']}/members",
+        headers=admin_h,
+        json={"employee_id": str(bob.id)},
+    )
+    issue = (
+        await client.post(
+            f"/api/projects/{proj['id']}/issues",
+            headers=bob_h,
+            json={"title": "UI alignment bug", "severity": "medium"},
+        )
+    ).json()
+
+    # Non-member cannot upload or list issue attachments
+    assert (
+        await client.get(f"/api/issues/{issue['id']}/attachments", headers=charlie_h)
+    ).status_code == 403
+    assert (
+        await client.post(
+            f"/api/issues/{issue['id']}/attachments",
+            headers=charlie_h,
+            files={"file": ("shot.png", io.BytesIO(PNG_BYTES), "image/png")},
+        )
+    ).status_code == 403
+
+    # Member uploads PNG to issue
+    up = await client.post(
+        f"/api/issues/{issue['id']}/attachments",
+        headers=bob_h,
+        files={"file": ("screenshot.png", io.BytesIO(PNG_BYTES), "image/png")},
+    )
+    assert up.status_code == 201
+    att = up.json()
+    assert att["issue_id"] == issue["id"]
+    assert att["mime_type"] == "image/png"
+
+    # Listed under issue attachments and activity history
+    listed = (
+        await client.get(f"/api/issues/{issue['id']}/attachments", headers=admin_h)
+    ).json()
+    assert listed["total"] == 1
+    assert listed["items"][0]["id"] == att["id"]
+
+    activity = (
+        await client.get(f"/api/issues/{issue['id']}/activity", headers=admin_h)
+    ).json()
+    assert any(a["action"] == "attachment.uploaded" for a in activity)
+
+    # Delete removes it
+    assert (
+        await client.delete(f"/api/attachments/{att['id']}", headers=bob_h)
+    ).status_code == 204
+    assert (
+        await client.get(f"/api/issues/{issue['id']}/attachments", headers=admin_h)
+    ).json()["total"] == 0
+
+
+async def test_profile_avatar_upload_serve_and_delete(
+    client: AsyncClient, member_user
+):
+    bob, _, bob_h = member_user
+
+    # Reject non-image spoofed file
+    bad = await client.post(
+        "/api/users/me/avatar",
+        headers=bob_h,
+        files={"file": ("fake.png", io.BytesIO(PDF_BYTES), "image/png")},
+    )
+    assert bad.status_code == 400
+
+    # Upload real PNG avatar
+    up = await client.post(
+        "/api/users/me/avatar",
+        headers=bob_h,
+        files={"file": ("me.png", io.BytesIO(PNG_BYTES), "image/png")},
+    )
+    assert up.status_code == 200
+    avatar_url = up.json()["avatar_url"]
+    assert avatar_url is not None
+    assert avatar_url.startswith(f"/api/users/{bob.id}/avatar")
+
+    # Serve avatar with nosniff header
+    img = await client.get(avatar_url)
+    assert img.status_code == 200
+    assert img.headers.get("content-type") == "image/png"
+    assert img.headers.get("x-content-type-options") == "nosniff"
+    assert img.content == PNG_BYTES
+
+    # Delete clears avatar_url and returns 404 on fetch
+    cleared = await client.delete("/api/users/me/avatar", headers=bob_h)
+    assert cleared.status_code == 200
+    assert cleared.json()["avatar_url"] is None
+    assert (await client.get(f"/api/users/{bob.id}/avatar")).status_code == 404
+
+
 async def test_role_scoped_logs_and_notification_read_unread_tracking(
     client: AsyncClient, admin_user, member_user, second_member_user
 ):

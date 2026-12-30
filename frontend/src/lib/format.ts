@@ -162,6 +162,9 @@ export function formatChartDay(isoDate: string): string {
 
 export function isSafeHttpUrl(url: string | null | undefined): boolean {
   if (!url) return false;
+  if (/^\/api\/users\/[0-9a-fA-F-]{36}\/avatar(\?v=\d+)?$/.test(url)) {
+    return true;
+  }
   try {
     const parsed = new URL(url);
     return parsed.protocol === "http:" || parsed.protocol === "https:";

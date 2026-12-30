@@ -64,6 +64,31 @@ async def upload_task_attachment(
     )
 
 
+@router.get("/issues/{issue_id}/attachments", response_model=AttachmentListResponse)
+async def list_issue_attachments(
+    issue_id: uuid.UUID,
+    current_user: Employee = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AttachmentListResponse:
+    return await attachment_service.list_issue_attachments(db, current_user, issue_id)
+
+
+@router.post(
+    "/issues/{issue_id}/attachments",
+    response_model=AttachmentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_issue_attachment(
+    issue_id: uuid.UUID,
+    file: UploadFile = File(...),
+    current_user: Employee = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AttachmentResponse:
+    return await attachment_service.upload_issue_attachment(
+        db, current_user, issue_id, file
+    )
+
+
 @router.get("/attachments/{attachment_id}/download")
 async def download_attachment(
     attachment_id: uuid.UUID,

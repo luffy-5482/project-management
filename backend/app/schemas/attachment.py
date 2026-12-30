@@ -8,6 +8,7 @@ class AttachmentResponse(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
     task_id: uuid.UUID | None = None
+    issue_id: uuid.UUID | None = None
     uploaded_by: uuid.UUID
     uploader_name: str
     original_filename: str

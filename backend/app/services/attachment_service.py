@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.models.attachment import Attachment
 from app.models.base import UserRole
 from app.models.employee import Employee
+from app.models.issue import Issue
 from app.models.project import Project
 from app.models.task import Task
 from app.schemas.attachment import AttachmentListResponse, AttachmentResponse
@@ -102,6 +103,7 @@ def _to_response(att: Attachment, uploader_name: str) -> AttachmentResponse:
         id=att.id,
         project_id=att.project_id,
         task_id=att.task_id,
+        issue_id=att.issue_id,
         uploaded_by=att.uploaded_by,
         uploader_name=uploader_name,
         original_filename=att.original_filename,
@@ -152,12 +154,44 @@ async def upload_task_attachment(
     return await _save_attachment(db, actor, project_id=project.id, task_id=task.id, file=file)
 
 
+async def upload_issue_attachment(
+    db: AsyncSession,
+    actor: Employee,
+    issue_id: uuid.UUID,
+    file: UploadFile,
+) -> AttachmentResponse:
+    found = (
+        await db.execute(
+            select(Issue, Project)
+            .join(Project, Project.id == Issue.project_id)
+            .where(Issue.id == issue_id)
+        )
+    ).one_or_none()
+    if found is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Issue not found",
+        )
+    issue, project = found
+    await ensure_project_access(db, actor, project.id)
+    ensure_project_not_archived(project, action="upload issue attachments")
+    return await _save_attachment(
+        db,
+        actor,
+        project_id=project.id,
+        task_id=None,
+        issue_id=issue.id,
+        file=file,
+    )
+
+
 async def _save_attachment(
     db: AsyncSession,
     actor: Employee,
     *,
     project_id: uuid.UUID,
     task_id: uuid.UUID | None,
+    issue_id: uuid.UUID | None = None,
     file: UploadFile,
 ) -> AttachmentResponse:
     content, mime_type, ext, _is_image, display_name = await _read_validated_upload(file)
@@ -169,6 +203,7 @@ async def _save_attachment(
     attachment = Attachment(
         project_id=project_id,
         task_id=task_id,
+        issue_id=issue_id,
         uploaded_by=actor.id,
         original_filename=display_name,
         storage_key=storage_key,
@@ -183,6 +218,7 @@ async def _save_attachment(
         actor_id=actor.id,
         project_id=project_id,
         task_id=task_id,
+        issue_id=issue_id,
         action="attachment.uploaded",
         details={
             "attachment_id": str(attachment.id),
@@ -247,6 +283,32 @@ async def list_task_attachments(
     return AttachmentListResponse(items=items, total=len(items))
 
 
+async def list_issue_attachments(
+    db: AsyncSession,
+    user: Employee,
+    issue_id: uuid.UUID,
+) -> AttachmentListResponse:
+    issue = (
+        await db.execute(select(Issue).where(Issue.id == issue_id))
+    ).scalar_one_or_none()
+    if issue is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Issue not found",
+        )
+    await ensure_project_access(db, user, issue.project_id)
+    rows = (
+        await db.execute(
+            select(Attachment, Employee.name.label("uploader_name"))
+            .join(Employee, Employee.id == Attachment.uploaded_by)
+            .where(Attachment.issue_id == issue_id)
+            .order_by(Attachment.created_at.desc(), Attachment.id)
+        )
+    ).all()
+    items = [_to_response(att, uploader_name) for att, uploader_name in rows]
+    return AttachmentListResponse(items=items, total=len(items))
+
+
 async def get_attachment_for_download(
     db: AsyncSession,
     user: Employee,
@@ -304,6 +366,7 @@ async def delete_attachment(
         actor_id=actor.id,
         project_id=attachment.project_id,
         task_id=attachment.task_id,
+        issue_id=attachment.issue_id,
         action="attachment.deleted",
         details={"filename": attachment.original_filename},
     )

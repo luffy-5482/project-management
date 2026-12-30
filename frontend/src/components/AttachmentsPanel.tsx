@@ -14,7 +14,7 @@ export function AttachmentsPanel({
   canUpload = true,
   compact = false,
 }: {
-  scope: "project" | "task";
+  scope: "project" | "task" | "issue";
   scopeId: string;
   readOnly?: boolean;
   canUpload?: boolean;
@@ -34,7 +34,9 @@ export function AttachmentsPanel({
       const resp =
         scope === "project"
           ? await api.listProjectAttachments(scopeId)
-          : await api.listTaskAttachments(scopeId);
+          : scope === "task"
+            ? await api.listTaskAttachments(scopeId)
+            : await api.listIssueAttachments(scopeId);
       setItems(resp.items);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load files.");
@@ -64,8 +66,10 @@ export function AttachmentsPanel({
     try {
       if (scope === "project") {
         await api.uploadProjectAttachment(scopeId, file);
-      } else {
+      } else if (scope === "task") {
         await api.uploadTaskAttachment(scopeId, file);
+      } else {
+        await api.uploadIssueAttachment(scopeId, file);
       }
       await load();
     } catch (err) {

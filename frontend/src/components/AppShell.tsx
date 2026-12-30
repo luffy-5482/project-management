@@ -17,6 +17,7 @@ import {
 import { useAuth } from "../lib/auth";
 import { useSync } from "../lib/sync";
 import { useTheme } from "../lib/theme";
+import { BrandLogo } from "./BrandLogo";
 import { Avatar, RoleBadge } from "./StatusBadge";
 
 const NAV_ITEMS = [
@@ -82,13 +83,8 @@ export function AppShell({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white dark:bg-[#0c0c0f]">
       {/* Brand mark */}
-      <div className="flex h-12 items-center gap-2.5 border-b border-zinc-200 px-4 dark:border-zinc-800/80">
-        <span className="flex h-6 w-6 items-center justify-center rounded border border-zinc-900 bg-zinc-900 font-mono text-[10px] font-bold text-white dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-400">
-          PF
-        </span>
-        <span className="font-mono text-xs font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-          PROJECTFLOW
-        </span>
+      <div className="flex h-12 items-center border-b border-zinc-200 px-4 dark:border-zinc-800/80">
+        <BrandLogo size="sm" showWordmark />
       </div>
 
       {/* Navigation */}

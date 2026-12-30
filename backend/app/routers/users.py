@@ -1,6 +1,7 @@
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -36,6 +37,38 @@ async def update_me(
     db: AsyncSession = Depends(get_db),
 ) -> EmployeePublic:
     return await employee_service.update_own_profile(db, current_user, payload)
+
+
+@users_router.post("/me/avatar", response_model=EmployeePublic)
+async def upload_my_avatar(
+    file: UploadFile = File(...),
+    current_user: Employee = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> EmployeePublic:
+    return await employee_service.upload_own_avatar(db, current_user, file)
+
+
+@users_router.delete("/me/avatar", response_model=EmployeePublic)
+async def delete_my_avatar(
+    current_user: Employee = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> EmployeePublic:
+    return await employee_service.delete_own_avatar(db, current_user)
+
+
+@users_router.get("/{employee_id}/avatar")
+async def get_employee_avatar(
+    employee_id: uuid.UUID,
+) -> FileResponse:
+    file_path, mime_type = employee_service.get_employee_avatar_file(employee_id)
+    return FileResponse(
+        path=str(file_path),
+        media_type=mime_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=3600",
+        },
+    )
 
 
 @users_router.get("", response_model=EmployeeListResponse)

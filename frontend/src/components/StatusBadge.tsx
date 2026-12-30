@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { resolveAssetUrl } from "../lib/api";
 import { getInitials, isSafeHttpUrl, priorityLabel, statusLabel } from "../lib/format";
 import type { TaskPriority, TaskStatus, UserRole } from "../lib/types";
 
@@ -79,6 +80,10 @@ export function Avatar({
   size?: "xs" | "sm" | "md" | "lg";
 }) {
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [url]);
   const sizeClass =
     size === "xs"
       ? "h-5 w-5 text-[9px]"
@@ -88,10 +93,12 @@ export function Avatar({
           ? "h-14 w-14 text-lg"
           : "h-8 w-8 text-[11px]";
 
-  if (url && isSafeHttpUrl(url) && !imgError) {
+  const resolvedUrl = resolveAssetUrl(url);
+
+  if (url && isSafeHttpUrl(url) && resolvedUrl && !imgError) {
     return (
       <img
-        src={url}
+        src={resolvedUrl}
         alt={name}
         onError={() => setImgError(true)}
         className={`${sizeClass} shrink-0 rounded-full border border-zinc-200 object-cover dark:border-zinc-700`}

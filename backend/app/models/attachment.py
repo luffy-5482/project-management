@@ -24,6 +24,11 @@ class Attachment(Base):
         ForeignKey("tasks.id", ondelete="CASCADE"),
         nullable=True,
     )
+    issue_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("issues.id", ondelete="CASCADE"),
+        nullable=True,
+    )
     uploaded_by: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("employees.id", ondelete="RESTRICT"),

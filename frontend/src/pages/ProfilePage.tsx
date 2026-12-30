@@ -1,14 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
   ArrowUpRight,
   Calendar,
+  Camera,
   CheckCircle2,
   Eye,
   EyeOff,
   Mail,
   Shield,
+  Trash2,
   User as UserIcon,
 } from "lucide-react";
 import { AppShell } from "../components/AppShell";
@@ -45,6 +47,7 @@ export function ProfilePage() {
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [saving, setSaving] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [profileErr, setProfileErr] = useState<string | null>(null);
 
@@ -79,18 +82,67 @@ export function ProfilePage() {
 
   const strength = passwordStrength(newPassword);
 
+  const isLocalAvatar = avatarUrl.startsWith("/api/");
+
+  const handleAvatarUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setProfileMsg(null);
+    setProfileErr(null);
+    setAvatarUploading(true);
+    try {
+      const updated = await api.uploadAvatar(file);
+      setUser(updated);
+      setAvatarUrl(updated.avatar_url || "");
+      setProfileMsg("Profile photo uploaded.");
+    } catch (err) {
+      setProfileErr(
+        err instanceof ApiError ? err.message : "Failed to upload photo."
+      );
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
+  const handleAvatarRemove = async () => {
+    setProfileMsg(null);
+    setProfileErr(null);
+    setAvatarUploading(true);
+    try {
+      const updated = await api.deleteAvatar();
+      setUser(updated);
+      setAvatarUrl("");
+      setProfileMsg("Profile photo removed.");
+    } catch (err) {
+      setProfileErr(
+        err instanceof ApiError ? err.message : "Failed to remove photo."
+      );
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setProfileMsg(null);
     setProfileErr(null);
     setSaving(true);
     try {
-      const updated = await api.updateMe({
+      const payload: {
+        name: string;
+        job_title: string | null;
+        bio: string | null;
+        avatar_url?: string | null;
+      } = {
         name: name.trim(),
         job_title: jobTitle.trim() || null,
         bio: bio.trim() || null,
-        avatar_url: avatarUrl.trim() || null,
-      });
+      };
+      if (!isLocalAvatar) {
+        payload.avatar_url = avatarUrl.trim() || null;
+      }
+      const updated = await api.updateMe(payload);
       setUser(updated);
       setProfileMsg("Profile updated.");
     } catch (err) {
@@ -138,8 +190,23 @@ export function ProfilePage() {
             <div className="px-6 pb-6">
               <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
                 <div className="flex items-end gap-4">
-                  <div className="rounded-full bg-white p-1 shadow-sm ring-1 ring-zinc-200 dark:bg-[#111114] dark:ring-zinc-800">
+                  <div className="relative rounded-full bg-white p-1 shadow-sm ring-1 ring-zinc-200 dark:bg-[#111114] dark:ring-zinc-800">
                     <Avatar name={name || user.name} url={avatarUrl || user.avatar_url} size="lg" />
+                    <label
+                      title="Upload profile photo"
+                      className={`absolute -bottom-0.5 -right-0.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 ${
+                        avatarUploading ? "pointer-events-none opacity-60" : ""
+                      }`}
+                    >
+                      <Camera className="h-3 w-3" />
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/gif,image/webp"
+                        className="sr-only"
+                        disabled={avatarUploading}
+                        onChange={(e) => void handleAvatarUpload(e)}
+                      />
+                    </label>
                   </div>
                   <div className="pb-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -240,15 +307,48 @@ export function ProfilePage() {
                   </div>
                 </div>
                 <div>
-                  <label className={labelCls}>Avatar URL</label>
-                  <input
-                    type="url"
-                    maxLength={2048}
-                    value={avatarUrl}
-                    onChange={(e) => setAvatarUrl(e.target.value)}
-                    placeholder="https://example.com/avatar.png"
-                    className={inputCls}
-                  />
+                  <label className={labelCls}>Profile Photo</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 ${
+                        avatarUploading ? "pointer-events-none opacity-60" : ""
+                      }`}
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      {avatarUploading ? "Uploading..." : "Upload photo"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/gif,image/webp"
+                        className="sr-only"
+                        disabled={avatarUploading}
+                        onChange={(e) => void handleAvatarUpload(e)}
+                      />
+                    </label>
+                    {(avatarUrl || user.avatar_url) && (
+                      <button
+                        type="button"
+                        disabled={avatarUploading}
+                        onClick={() => void handleAvatarRemove()}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Remove
+                      </button>
+                    )}
+                    <span className="font-mono text-[10px] text-zinc-400">
+                      PNG, JPEG, GIF, WebP · max 5 MB
+                    </span>
+                  </div>
+                  {!isLocalAvatar && (
+                    <input
+                      type="url"
+                      maxLength={2048}
+                      value={avatarUrl}
+                      onChange={(e) => setAvatarUrl(e.target.value)}
+                      placeholder="Or paste an image URL (https://...)"
+                      className={`${inputCls} mt-2`}
+                    />
+                  )}
                 </div>
                 <div>
                   <div className="flex items-center justify-between">

@@ -38,6 +38,12 @@ const API_BASE = (
       : "http://localhost:8000"
 ).replace(/\/+$/, "");
 
+export function resolveAssetUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith("/api/")) return `${API_BASE}${url}`;
+  return url;
+}
+
 const TOKEN_STORAGE_KEY = "pm_access_token";
 
 export class ApiError extends Error {
@@ -82,7 +88,11 @@ async function request<T>(
   auth = true
 ): Promise<T> {
   const headers = new Headers(options.headers);
-  if (options.body && !headers.has("Content-Type")) {
+  if (
+    options.body &&
+    !(options.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
     headers.set("Content-Type", "application/json");
   }
   if (auth) {
@@ -414,6 +424,36 @@ export const api = {
       `/api/tasks/${encodeURIComponent(taskId)}/attachments`,
       { method: "POST", body: form }
     );
+  },
+
+  listIssueAttachments(issueId: string): Promise<AttachmentListResponse> {
+    return request<AttachmentListResponse>(
+      `/api/issues/${encodeURIComponent(issueId)}/attachments`
+    );
+  },
+
+  async uploadIssueAttachment(issueId: string, file: File): Promise<Attachment> {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Attachment>(
+      `/api/issues/${encodeURIComponent(issueId)}/attachments`,
+      { method: "POST", body: form }
+    );
+  },
+
+  async uploadAvatar(file: File): Promise<EmployeePublic> {
+    const form = new FormData();
+    form.append("file", file);
+    return request<EmployeePublic>("/api/users/me/avatar", {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  deleteAvatar(): Promise<EmployeePublic> {
+    return request<EmployeePublic>("/api/users/me/avatar", {
+      method: "DELETE",
+    });
   },
 
   async fetchAttachmentBlob(attachmentId: string, inline = false): Promise<Blob> {
