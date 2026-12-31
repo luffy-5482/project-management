@@ -261,6 +261,7 @@ export const api = {
   createProject(payload: {
     name: string;
     description?: string | null;
+    member_ids?: string[];
   }): Promise<Project> {
     return request<Project>("/api/projects", {
       method: "POST",

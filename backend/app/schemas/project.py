@@ -9,6 +9,7 @@ class ProjectCreate(BaseModel):
 
     name: str = Field(..., min_length=1, max_length=200)
     description: str | None = Field(None, max_length=10000)
+    member_ids: list[uuid.UUID] = Field(default_factory=list, max_length=200)
 
     @field_validator("name")
     @classmethod

@@ -7,18 +7,20 @@ import {
   ArrowUpRight,
   Plus,
   Search,
+  Users,
 } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { Modal } from "../components/Modal";
 import { ProgressBar } from "../components/ProgressBar";
+import { Avatar } from "../components/StatusBadge";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatShortDate } from "../lib/format";
 import { useSyncHandler } from "../lib/sync";
-import type { Project } from "../lib/types";
+import type { EmployeePublic, Project } from "../lib/types";
 
 export function ProjectsPage() {
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [projects, setProjects] = useState<Project[]>([]);
   const [showArchived, setShowArchived] = useState(false);
@@ -38,8 +40,33 @@ export function ProjectsPage() {
   }, [isAdmin, searchParams, setSearchParams]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [employees, setEmployees] = useState<EmployeePublic[]>([]);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [memberSearch, setMemberSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!createOpen || !isAdmin) return;
+    let active = true;
+    api
+      .listUsers(false)
+      .then((resp) => {
+        if (active) setEmployees(resp.items.filter((e) => e.is_active));
+      })
+      .catch(() => {
+        // Non-blocking member picker load
+      });
+    return () => {
+      active = false;
+    };
+  }, [createOpen, isAdmin]);
+
+  const toggleMemberSelection = (empId: string) => {
+    setSelectedMemberIds((prev) =>
+      prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId]
+    );
+  };
 
   const loadProjects = useCallback(async (forceRefresh = false) => {
     setError(null);
@@ -68,9 +95,12 @@ export function ProjectsPage() {
       await api.createProject({
         name: name.trim(),
         description: description.trim() || null,
+        member_ids: selectedMemberIds,
       });
       setName("");
       setDescription("");
+      setSelectedMemberIds([]);
+      setMemberSearch("");
       setCreateOpen(false);
       setShowArchived(false);
       await loadProjects();
@@ -234,6 +264,10 @@ export function ProjectsPage() {
               </Link>
 
               <div className="flex shrink-0 items-center gap-5">
+                <span className="hidden items-center gap-1 font-mono text-[11px] tabular-nums text-zinc-400 sm:inline-flex">
+                  <Users className="h-3 w-3" />
+                  {project.member_count}
+                </span>
                 <div className="w-28 space-y-1">
                   <div className="flex items-center justify-between font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
                     <span>
@@ -305,7 +339,7 @@ export function ProjectsPage() {
               htmlFor="project-desc"
               className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
             >
-              Description
+              Description / Project Brief
             </label>
             <textarea
               id="project-desc"
@@ -313,9 +347,77 @@ export function ProjectsPage() {
               maxLength={10000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Scope or notes..."
+              placeholder="Explain goals, scope, and what newly added members should focus on..."
               className="w-full rounded-md border border-zinc-300 bg-zinc-50/60 px-3 py-2 text-sm text-zinc-950 dark:border-zinc-700 dark:bg-[#09090b] dark:text-zinc-100"
             />
+          </div>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Add Team Members (optional)
+              </label>
+              {selectedMemberIds.length > 0 && (
+                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                  {selectedMemberIds.length} selected
+                </span>
+              )}
+            </div>
+            <input
+              type="search"
+              value={memberSearch}
+              onChange={(e) => setMemberSearch(e.target.value)}
+              placeholder="Search teammates by name or email..."
+              className="mb-2 w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-800 dark:bg-[#09090b] dark:text-zinc-100"
+            />
+            <div className="max-h-36 divide-y divide-zinc-100 overflow-y-auto rounded-md border border-zinc-200 bg-zinc-50/40 dark:divide-zinc-800/80 dark:border-zinc-800 dark:bg-[#09090b]">
+              {employees
+                .filter((emp) => emp.id !== user?.id)
+                .filter((emp) => {
+                  const q = memberSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    emp.name.toLowerCase().includes(q) ||
+                    emp.email.toLowerCase().includes(q)
+                  );
+                })
+                .map((emp) => {
+                  const checked = selectedMemberIds.includes(emp.id);
+                  return (
+                    <label
+                      key={emp.id}
+                      className={`flex cursor-pointer items-center gap-2.5 px-3 py-2 text-xs transition-colors ${
+                        checked
+                          ? "bg-emerald-50/70 dark:bg-emerald-500/10"
+                          : "hover:bg-zinc-100/70 dark:hover:bg-zinc-900"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleMemberSelection(emp.id)}
+                        className="h-3.5 w-3.5 rounded border-zinc-300 accent-emerald-600"
+                      />
+                      <Avatar name={emp.name} url={emp.avatar_url} size="xs" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                          {emp.name}
+                        </p>
+                        <p className="truncate font-mono text-[10px] text-zinc-400">
+                          {emp.email}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              {employees.filter((emp) => emp.id !== user?.id).length === 0 && (
+                <p className="px-3 py-4 text-center font-mono text-[11px] text-zinc-400">
+                  no other active teammates yet
+                </p>
+              )}
+            </div>
+            <p className="mt-1 font-mono text-[10px] text-zinc-400">
+              Selected members are notified immediately with the project brief.
+            </p>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button

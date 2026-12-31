@@ -26,6 +26,7 @@ from app.services.access_service import (
     is_admin,
 )
 from app.services.activity_service import record_activity
+from app.services.notification_service import create_notifications
 
 PROJECTS_LIST_KEY = "projects:list"
 DASHBOARD_KEY = "dashboard:summary"
@@ -170,6 +171,17 @@ async def get_project(
     return response
 
 
+def _member_added_message(actor_name: str, project: Project) -> str:
+    desc = (project.description or "").strip()
+    if desc:
+        snippet = desc if len(desc) <= 140 else f"{desc[:137]}..."
+        return f"{actor_name} added you to {project.name}. Brief: {snippet}"
+    return (
+        f"{actor_name} added you to {project.name}. "
+        "Open the project to review its details, tasks, and team."
+    )
+
+
 async def create_project(
     db: AsyncSession,
     actor: Employee,
@@ -186,13 +198,57 @@ async def create_project(
 
     await add_project_member_if_missing(db, project.id, actor.id, actor.id)
 
+    requested_ids = {mid for mid in payload.member_ids if mid != actor.id}
+    added_member_ids: list[uuid.UUID] = []
+    if requested_ids:
+        found_emps = (
+            await db.execute(
+                select(Employee).where(
+                    Employee.id.in_(requested_ids),
+                    Employee.is_active.is_(True),
+                )
+            )
+        ).scalars().all()
+        found_map = {emp.id: emp for emp in found_emps}
+        missing_or_inactive = requested_ids - set(found_map.keys())
+        if missing_or_inactive:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="One or more selected employees are invalid or deactivated",
+            )
+        for emp_id, emp in found_map.items():
+            await add_project_member_if_missing(db, project.id, emp_id, actor.id)
+            added_member_ids.append(emp_id)
+            record_activity(
+                db,
+                actor_id=actor.id,
+                project_id=project.id,
+                action="project.member_added",
+                details={"employee_id": str(emp_id), "email": emp.email},
+            )
+
     record_activity(
         db,
         actor_id=actor.id,
         project_id=project.id,
         action="project.created",
-        details={"name": project.name},
+        details={
+            "name": project.name,
+            "initial_member_count": len(added_member_ids),
+        },
     )
+
+    if added_member_ids:
+        create_notifications(
+            db,
+            recipient_ids=added_member_ids,
+            actor_id=actor.id,
+            notification_type="project_member_added",
+            title=f"Added to project: {project.name}",
+            message=_member_added_message(actor.name, project),
+            project_id=project.id,
+        )
+
     await db.commit()
     await invalidate(PROJECTS_LIST_KEY, _project_key(project.id), DASHBOARD_KEY)
 
@@ -405,16 +461,35 @@ async def add_project_member(
             detail="Cannot add a deactivated employee to a project",
         )
 
-    await add_project_member_if_missing(db, project_id, employee_id, actor.id)
-    record_activity(
-        db,
-        actor_id=actor.id,
-        project_id=project_id,
-        action="project.member_added",
-        details={"employee_id": str(employee_id), "email": employee.email},
-    )
-    await db.commit()
-    await invalidate(PROJECTS_LIST_KEY, _project_key(project_id), DASHBOARD_KEY)
+    existing_membership = (
+        await db.execute(
+            select(ProjectMember).where(
+                ProjectMember.project_id == project_id,
+                ProjectMember.employee_id == employee_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+    if existing_membership is None:
+        await add_project_member_if_missing(db, project_id, employee_id, actor.id)
+        record_activity(
+            db,
+            actor_id=actor.id,
+            project_id=project_id,
+            action="project.member_added",
+            details={"employee_id": str(employee_id), "email": employee.email},
+        )
+        create_notifications(
+            db,
+            recipient_ids=[employee_id],
+            actor_id=actor.id,
+            notification_type="project_member_added",
+            title=f"Added to project: {project.name}",
+            message=_member_added_message(actor.name, project),
+            project_id=project.id,
+        )
+        await db.commit()
+        await invalidate(PROJECTS_LIST_KEY, _project_key(project_id), DASHBOARD_KEY)
     return await list_project_members(db, actor, project_id)
 
 

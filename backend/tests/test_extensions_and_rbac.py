@@ -645,3 +645,59 @@ async def test_sync_refresh_bypasses_cache_and_updates_unread_count(
     assert pdetail["total_tasks"] == 1
 
 
+async def test_project_members_added_on_create_and_notified_immediately(
+    client: AsyncClient, admin_user, member_user, second_member_user
+):
+    _, _, admin_h = admin_user
+    bob, _, bob_h = member_user
+    charlie, _, charlie_h = second_member_user
+
+    # Admin creates a project WITH Bob included upfront and a clear brief.
+    proj_res = await client.post(
+        "/api/projects",
+        headers=admin_h,
+        json={
+            "name": "Onboarding Portal",
+            "description": "Build the self-serve onboarding guide for new hires.",
+            "member_ids": [str(bob.id)],
+        },
+    )
+    assert proj_res.status_code == 201
+    proj = proj_res.json()
+    assert proj["member_count"] == 2  # Admin + Bob
+
+    # Bob can view the project immediately AND already has a notification with the brief!
+    bob_proj = await client.get(f"/api/projects/{proj['id']}", headers=bob_h)
+    assert bob_proj.status_code == 200
+    bob_notifs = (await client.get("/api/notifications", headers=bob_h)).json()
+    added_notifs = [
+        n for n in bob_notifs["items"] if n["type"] == "project_member_added"
+    ]
+    assert len(added_notifs) == 1
+    assert "self-serve onboarding guide" in added_notifs[0]["message"]
+
+    # Adding Charlie later notifies Charlie once (re-adding does not duplicate).
+    assert (
+        await client.post(
+            f"/api/projects/{proj['id']}/members",
+            headers=admin_h,
+            json={"employee_id": str(charlie.id)},
+        )
+    ).status_code == 201
+    assert (
+        await client.post(
+            f"/api/projects/{proj['id']}/members",
+            headers=admin_h,
+            json={"employee_id": str(charlie.id)},
+        )
+    ).status_code == 201
+
+    charlie_notifs = (await client.get("/api/notifications", headers=charlie_h)).json()
+    charlie_added = [
+        n for n in charlie_notifs["items"] if n["type"] == "project_member_added"
+    ]
+    assert len(charlie_added) == 1
+    assert charlie_added[0]["project_id"] == proj["id"]
+
+
+

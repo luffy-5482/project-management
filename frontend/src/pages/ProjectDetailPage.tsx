@@ -430,19 +430,28 @@ export function ProjectDetailPage() {
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                   {project.name}
                 </h1>
-                {project.description && (
-                  <p className="mt-1 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">
-                    {project.description}
-                  </p>
-                )}
-                <p className="mt-2 font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
-                  by {project.creator_name} · {formatShortDate(project.created_at)} ·{" "}
-                  {project.member_count} members
+                <p className="mt-1.5 font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+                  Created by {project.creator_name} · {formatShortDate(project.created_at)} ·{" "}
+                  <button
+                    type="button"
+                    onClick={() => setTab("members")}
+                    className="underline decoration-zinc-300 underline-offset-2 hover:text-emerald-600 dark:decoration-zinc-700 dark:hover:text-emerald-400"
+                  >
+                    {project.member_count} {project.member_count === 1 ? "member" : "members"}
+                  </button>
                 </p>
               </div>
 
               {isAdmin && (
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTab("members")}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#111114] dark:text-zinc-300"
+                  >
+                    <UserPlus className="h-3 w-3" />
+                    Add member
+                  </button>
                   <button
                     type="button"
                     onClick={openEditProject}
@@ -492,6 +501,36 @@ export function ProjectDetailPage() {
                 </div>
               )}
             </div>
+
+            {/* Dedicated Project Brief / Description Section */}
+            <section className="mt-4 rounded-lg border border-zinc-200 bg-white px-4 py-3.5 dark:border-zinc-800 dark:bg-[#111114]">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-medium uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+                  Project Brief &amp; Description
+                </span>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={openEditProject}
+                    className="font-mono text-[10px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                  >
+                    {project.description ? "Edit brief" : "+ Add description"}
+                  </button>
+                )}
+              </div>
+              {project.description ? (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+                  {project.description}
+                </p>
+              ) : (
+                <p className="text-xs italic text-zinc-400 dark:text-zinc-500">
+                  No project description has been added yet.{" "}
+                  {isAdmin
+                    ? "Add a brief so newly added team members know the goal and scope."
+                    : "Ask a project admin to add the project brief."}
+                </p>
+              )}
+            </section>
 
             <div className="mt-4 max-w-sm space-y-1.5">
               <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
